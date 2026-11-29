@@ -114,7 +114,12 @@ def shot_outcome(source: SyntheticSource, mount, shot, cfg: Config, t_fire_ns: i
             continue
         # The trajectory curve clamps outside its domain for swing construction.  It is
         # not a stationary target before launch or after the simulated flight ends.
-        live = sc.clay_in_flight(t_s(res[3]), c.index)
+        # A shot that left the muzzle while the clay was still in flight still counts at
+        # arrival even a few ms past curve.t_end (servo delay + ToF on late doubles/
+        # outgoing: miss 5-16 cm inside a 53 cm pattern was scored "no clay in flight").
+        t_arr = t_s(res[3])
+        live = sc.clay_in_flight(t_arr, c.index) or (
+            sc.clay_in_flight(t_s(t_exit_ns), c.index) and sc.clay_intact(t_arr, c.index))
         candidates.append((live, res[4] / max(res[5], 1e-9), c.index, res))
 
     # Debris: the fragment the pattern passes closest to (in pattern radii) while it is still visible.
@@ -487,6 +492,18 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--seeds must be >= 1")
 
     print(f"front end: vision.engine = {getattr(getattr(cfg, 'vision', None), 'engine', 'legacy')}", flush=True)
+    if not getattr(calib, "intrinsics", None):
+        print("WARNING: no calib/intrinsics.json — synthetic camera is the nominal short lens "
+              "(~467 px), not the gun's 12 mm. Distant clays are 1-3 px and the motion front end "
+              "looks broken (pass --calib-dir of a real gun, or put its intrinsics in calib/).",
+              flush=True)
+    else:
+        try:
+            from trueshot.optics import CameraModel  # noqa: PLC0415
+            _cam = CameraModel.from_calibration(calib.intrinsics, cfg, int(cfg.camera.width), int(cfg.camera.height))
+            print(f"lens: fx={_cam.fx:.0f} px at {cfg.camera.width}x{cfg.camera.height}", flush=True)
+        except Exception as exc:  # noqa: BLE001 - banner only
+            print(f"lens: intrinsics present but unreadable ({exc})", flush=True)
     runs = []
     rendered = []
     for name in names:

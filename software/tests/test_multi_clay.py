@@ -348,3 +348,27 @@ def test_evaluate_run_on_doubles_reports_the_new_fields(tmp_path):
     assert res["debris_shots"] <= res["empty_shots"] == res["fires"] - res["hits"]
     for shot in res["shots"]:
         assert "debris_shot" in shot and "clay" in shot
+
+
+def test_shot_still_counts_when_arrival_is_just_past_flight_end():
+    """Servo delay + ToF on a late engagement can land a few ms after curve.t_end.
+
+    Before the scoring grace those shots were "no clay in flight at shot arrival" even when the
+    pattern enclosed the clay (skeet_doubles seeds 1-6: miss 5-16 cm of a 53 cm pattern).
+    """
+    cfg = make_cfg()
+    src = open_source(cfg, "skeet_doubles", seed=1)
+    sc = src.scenario
+    # Fire late enough that exit is still in flight but arrival is past every clay's t_end.
+    t_end = max(c.curve.t_end for c in sc.clays)
+    delay_s = 0.08
+    tof = StubShot.TOF_S
+    t_fire = t_end - delay_s - 0.005  # exit 5 ms before t_end; arrival ~tof past it
+    t_arrive = t_fire + delay_s + tof
+    assert t_arrive > t_end
+    assert sc.clay_in_flight(t_fire + delay_s, 1)
+    assert not sc.clay_in_flight(t_arrive, 1)
+    out = judge(src, sc.clay_dir_w(t_end, 1), t_fire, delay_s=delay_s)
+    assert out["hit"] is True and out["clay"] == 1
+    assert out["reason"] == ""
+    assert out["miss_m"] < out["pattern_radius_m"]
