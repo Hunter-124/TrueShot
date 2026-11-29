@@ -11,3 +11,6 @@ __pycache__/
 # sliced printer output (regenerate from the .3mf / models)
 *.gcode
 *.bgcode
+
+# the deck's local working files (generator scripts, raw assets, a personal edition): not published
+/docs/presentation/interview/

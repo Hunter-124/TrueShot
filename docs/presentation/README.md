@@ -1,14 +1,18 @@
-# Presentation (2026-11-20)
+# Presentation
 
-The deck lives at https://claude.ai/artifact/ACihqxzHEn8RWYCWdFEbja (private until shared; Share > Export gives
-PowerPoint or PDF). `deck/` is its source: one HTML file per slide, `deck.css`, and `deck.json` for the order.
-Images and clips in the slides point at the deck's own uploads (`/_blob/...`), so the HTML does not render alone.
+`TrueShot_presentation.pptx` is the project deck as presented: 20 slides. It runs from the mission and how the
+machine works, through the hardware, reverse engineering, the trigger, timing, calibration and testing (simulation,
+replay, a hawk over the yard), to the two range days, what broke, safety and next steps. Four clips play inside
+PowerPoint:
 
-`TrueShot_presentation.pptx` is the same 16 slides as a PowerPoint file, with the three clips embedded and the speaker
-notes from each slide's `<aside>`. It is built by `python docs/presentation/build_pptx.py` (python-pptx, Pillow,
-OpenCV) from `docs/media` and the clips here; fonts are Segoe UI in place of Inter / Space Grotesk.
+- the front module going together in CAD
+- one simulated skeet clay (`trueshot simviz --clay-zoom`)
+- the 14 m hit of 2026-11-19 beside the gun's own camera
+- a CAD turntable
 
-Clips used in the slides, as files:
+Fonts are Segoe UI.
+
+Range-day clips kept here as files:
 
 - `hit_IMG_0585.mp4`: the last phone clip of 2026-11-19, real time then 4x slow with a zoom on the clay. The clay
   breaks 0.12 s after the blast. No press was kept for this shot.
