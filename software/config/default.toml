@@ -353,6 +353,18 @@ min_track_age_ms = 200.0      # never fire at a target first seen less than this
                               # tree-edge speck shot 110 ms after it appeared, a ceiling shadow after 180 ms. Virtual
                               # clays 95.2 -> 95.2 % (hits per shot 96.6 -> 98.0 %), quick shooter + dropouts 95.2 ->
                               # 92.4 %; 250 ms costs 3 points, 300 ms 9. 0 = off
+young_mover_deg = 2.0         # ... unless the young target has already proved itself no speck of scenery: seen to
+                              # travel at least this far across the WORLD since it first appeared AND surely
+                              # faster than min_clay_speed_mps (its own speed minus min_clay_speed_sigmas of its
+                              # sigma, not the too-slow test's plus). Then the age floor above (200 ms here,
+                              # vision.track.fire_min_age_ms under the motion front end) no longer holds it: that
+                              # time is bought for the scenery filter, and a target that has crossed 2 deg of world
+                              # in it (a crossing clay at 20 m covers it in ~70 ms; the tree-edge speck of
+                              # 2026-11-19 moved 0.4 deg in its life, and scenery drifted ~2.9 deg/s = 0.6 deg in
+                              # 200 ms on the range presses) has given the filter's answer itself, with its speed
+                              # to back it. Straight at / away targets travel little across the sky: they wait the
+                              # full age, as before (the 100 ms trial of fire_min_age_ms shot an incoming clay on
+                              # an unsettled filter; this cannot). 0 = off
 min_travel_deg = 0.0          # a target must have been SEEN this far from where it first appeared before it is shot at
                               # (fire/solver.py _travel). 0 = off: real swings are 10-30 deg/s, so even 1 deg costs
                               # virtual clays 95.2 -> 93.1 %

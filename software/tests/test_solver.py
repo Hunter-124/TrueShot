@@ -24,6 +24,7 @@ from trueshot.fire.solver import FireSolver, _hit_probability
 from trueshot.optics import CameraModel, MountModel, azel_to_dir
 from trueshot.types import Detection
 from trueshot.vision.tracker import ClayTracker
+from trueshot.vision.tracker3d import make_tracker
 
 W, H = 640, 400
 FPS = 120.0
@@ -146,8 +147,29 @@ def _fast_crosser(t_s: float) -> np.ndarray:
     return np.array([20.0, -12.0 + 20.0 * t_s, 3.0])
 
 
+def _far_fast_crosser(t_s: float) -> np.ndarray:
+    """The same 20 m/s at ~37 m: half the angular rate, so a shooter's swing can hold a firing solution on it."""
+    return np.array([35.0, -14.0 + 20.0 * t_s, 5.0])
+
+
 def _run(cfg, scene, att, clay, n_frames, armed=True, seed=3, sigma_px=0.1):
     tracker = ClayTracker(cfg, scene.cam, scene.mount)
+    solver = FireSolver(cfg, scene.shot, scene.mount, scene.latency)
+    rng = np.random.default_rng(seed)
+    decisions = []
+    for n in range(n_frames):
+        t = T0 + n * DT_NS
+        rot = att.R_wg(t)
+        det = scene.detect(clay(n / FPS), rot, t, rng, sigma_px)
+        tracker.update(t, [det] if det is not None else [], rot)
+        decisions.append(solver.evaluate(t, tracker, att, armed, 1.0 / FPS))
+    return decisions
+
+
+def _run_cartesian(cfg, scene, att, clay, n_frames, armed=True, seed=3, sigma_px=0.1):
+    """_run through make_tracker (the production tracker): its tracks carry the cartesian speed and its
+    uncertainty that the solver's speed tests read, which the angular ClayTracker's tracks do not."""
+    tracker = make_tracker(cfg, scene.cam, scene.mount)
     solver = FireSolver(cfg, scene.shot, scene.mount, scene.latency)
     rng = np.random.default_rng(seed)
     decisions = []
@@ -489,6 +511,45 @@ def test_the_age_gate_follows_the_front_end(scene_cfg):
     assert gate() == cfg.vision.track.fire_min_age_ms == 120.0
     cfg.vision.track.fire_min_age_ms = -1.0
     assert gate() == cfg.fire.min_track_age_ms
+
+
+def test_a_young_proven_mover_is_not_held_by_the_age_gate(scene_cfg):
+    """fire.young_mover_deg: a track younger than the age floor that has already travelled that far across the
+    world, surely at clay speed, has proved it is not scenery and may be shot at; with the waiver off the same
+    swing waits the floor out. (Legacy front end here, so the floor is fire.min_track_age_ms itself.)"""
+    cfg, scene = scene_cfg
+    cfg.vision.engine = "legacy"
+    delay = scene.latency.fire_delay_s("servo")
+    rate, best_frame = 0.5, 12   # the best moment comes 100 ms after the target appears
+    az_i, el_i = scene.ideal_aim(_far_fast_crosser, T0 + best_frame * DT_NS, delay)
+    att = SwingAttitude(az_i - rate * (best_frame / FPS + delay), el_i, rate)
+    cfg.fire.young_mover_deg = 2.0
+    decisions = _run_cartesian(cfg, scene, att, _far_fast_crosser, 60)
+    fired = _first_fire(decisions)
+    assert fired is not None
+    assert fired * DT_NS < cfg.fire.min_track_age_ms * 1e6
+    assert decisions[fired].extra["track_travel_deg"] >= cfg.fire.young_mover_deg
+    cfg.fire.young_mover_deg = 0.0
+    held = _first_fire(_run_cartesian(cfg, scene, att, _far_fast_crosser, 60))
+    assert held is not None and held * DT_NS >= cfg.fire.min_track_age_ms * 1e6
+
+
+def test_a_young_speck_of_scenery_is_not_a_proven_mover(scene_cfg):
+    """A speck fixed in the world, swept over by the swinging bore inside the age window: it travels nowhere
+    across the world (the solver measures travel there, not across the image), so the waiver must not free
+    it — and the surely-slow test holds it afterwards as well."""
+    cfg, scene = scene_cfg
+    cfg.vision.engine = "legacy"
+    speck = lambda t_s: np.array([20.0, 0.0, 3.0])  # noqa: E731
+    el = math.asin(3.0 / math.hypot(20.0, 3.0))
+    att = SwingAttitude(-2.0 * (12 / FPS), el, 2.0)   # the bore sweeps over the speck at ~frame 12
+    cfg.fire.young_mover_deg = 2.0
+    decisions = _run_cartesian(cfg, scene, att, speck, 48)
+    assert _first_fire(decisions) is None
+    travels = [d.extra["track_travel_deg"] for d in decisions if d.extra.get("track_travel_deg") is not None]
+    assert travels and max(travels) < 0.5   # degrees: the 2026-11-19 tree-edge speck moved 0.4 in its life
+    cfg.fire.young_mover_deg = 0.0
+    assert _first_fire(_run_cartesian(cfg, scene, att, speck, 48)) is None
 
 
 @pytest.mark.parametrize("el_deg", [-35.0, -65.0])

@@ -208,6 +208,9 @@ class FireSolver:
             m = float(getattr(getattr(vis, "track", None), "fire_min_age_ms", -1.0))
             if m >= 0.0:
                 self._min_age_ms = m
+        # a young target that has already travelled this far, surely at clay speed, has proved it is not
+        # scenery and need not wait out the age floor above (fire.young_mover_deg)
+        self._young_mover = math.radians(float(getattr(fc, "young_mover_deg", 0.0) or 0.0))
         self._born: dict[int, list] = {}  # track id -> [direction when first seen, farthest it has been from it]
 
     def _note_only(self, tracker, now_ns: int) -> None:
@@ -284,11 +287,12 @@ class FireSolver:
         except TypeError:  # a tracker without the bore-aware choice (test stand-ins)
             track = tracker.best(accept) if accept is not None else tracker.best()
         if track is None:
-            if self._min_travel > 0.0:
+            if self._min_travel > 0.0 or self._young_mover > 0.0:
                 self._note_only(tracker, now_ns)
             reason = "no confirmed track" if armed else "no confirmed track (not armed)"
             return FireDecision(fire=False, t_ns=now_ns, reason=reason)
-        travel = self._travel(tracker, track, now_ns) if self._min_travel > 0.0 else None
+        travel = (self._travel(tracker, track, now_ns)
+                  if self._min_travel > 0.0 or self._young_mover > 0.0 else None)
 
         omega = np.asarray(attitude.omega_g(now_ns), dtype=np.float64).reshape(3)
         alpha_fn = getattr(attitude, "alpha_g", None)
@@ -315,16 +319,27 @@ class FireSolver:
         # so its estimate starts near nothing and climbs as the motion is seen: on the range day a clay was held
         # "too slow" for 20 frames at P(hit) up to 0.51. Its own 1-sigma along the velocity says how far to trust it.
         speed_hi = speed
+        speed_lo = speed
         k_sig = float(getattr(fc, "min_clay_speed_sigmas", 0.0) or 0.0)
         if k_sig > 0.0 and track.s is not None and getattr(track, "S", None) is not None and speed < float("inf"):
             v = track.s[3:6]
             u = v / speed if speed > 1e-6 else np.array([1.0, 0.0, 0.0])
             Svv = np.asarray(track.S, dtype=np.float64)[3:6, 3:6]
-            speed_hi = speed + k_sig * math.sqrt(max(float(u @ Svv @ u), 0.0))
+            sig_speed = math.sqrt(max(float(u @ Svv @ u), 0.0))
+            speed_hi = speed + k_sig * sig_speed
+            speed_lo = speed - k_sig * sig_speed
         age_ms = (now_ns - int(track.first_t_ns)) * 1e-6 if getattr(track, "first_t_ns", None) else float("inf")
+        # A young target need not wait out the age below when it has already proved it is not scenery: it has
+        # been SEEN travelling across the world (fire.young_mover_deg; a speck the bore sweeps over stays
+        # where it was born, and the IMU's scenery drift is ~0.6 deg in the whole window) and it is SURELY at
+        # clay speed (speed_lo, the mirror of the too-slow test below: the estimate less its own uncertainty,
+        # where that test takes the estimate plus it so a young track is not held for its prior). Everything
+        # else still applies to it (hits, misses, range, elevation, P(hit) with its young-track sigma).
+        proven_mover = (self._young_mover > 0.0 and travel is not None and travel >= self._young_mover
+                        and math.isfinite(speed_lo) and speed_lo >= float(fc.min_clay_speed_mps))
         if track.hits < fc.min_track_hits:
             reason = "track young"
-        elif age_ms < self._min_age_ms:
+        elif age_ms < self._min_age_ms and not proven_mover:
             # too new for the scenery filter to have had its say (it needs detector.static_min_age_ms of history)
             reason = f"track young ({age_ms:.0f} ms)"
         elif track.misses > int(getattr(fc, "max_target_misses", 1_000_000)):
@@ -437,6 +452,7 @@ class FireSolver:
                 "dist_m": g["dist"],
                 "clay_el_rad": g["clay_el"],
                 "track_sigma_rad": g["track_sigma"],
+                "track_travel_deg": (None if travel is None else math.degrees(travel)),
                 "gun_sigma_rad": g["gun_sigma"],
                 "gun_alpha_rad_s2": _norm3(alpha),
                 "gun_rate_change_rad_s": float(dw),
