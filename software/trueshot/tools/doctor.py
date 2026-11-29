@@ -100,6 +100,16 @@ def run_checks(cfg):
         r.check("Actuator", "hold_ms", math.isfinite(s.hold_ms) and s.hold_ms >= required,
                 f"{s.hold_ms:g} ms; 34° takes ~{nominal6:.1f} ms at 6 V or ~{nominal48:.1f} ms at 4.8 V, plus 20 ms frame margin [INFERENCE, unloaded]",
                 f"set hold_ms >= {required:.1f} ms and measure loaded travel on an unloaded fixture")
+        if s.break_us > 0:
+            from trueshot.hw.actuator import fire_pulse_us
+            want = float(getattr(s, "min_overtravel_us", 0.0) or 0.0)
+            us, warn = fire_pulse_us(s.rest_us, s.fire_us, s.break_us, want, s.min_us, s.max_us)
+            past = (us - s.break_us) * (1.0 if s.fire_us > s.rest_us else -1.0)
+            r.check("Actuator", "overtravel past break", warn is None and (want > 0 or past >= 40),
+                    f"a shot drives to {us:g} us, {past:g} us past the break {s.break_us:g} us "
+                    f"(fire_us {s.fire_us:g}, min_overtravel_us {want:g})",
+                    warn or "set actuator.servo.min_overtravel_us (40 us) so the lever goes well past the break",
+                    "WARN")
         r.check("Actuator", "frame_hz", s.frame_hz == 50, f"{s.frame_hz:g} Hz; analog servo expects 50 Hz", "set actuator.servo.frame_hz=50")
         r.check("GPIO", "PWM overlay channel", s.pwm_chip == 0 and s.pwm_channel == 0,
                 f"GPIO18 overlay pwm,pin=18,func=2 is PWM0, configured pwmchip{s.pwm_chip}/pwm{s.pwm_channel}",

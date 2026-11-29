@@ -12,6 +12,7 @@ re-open against it.
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from typing import Protocol
@@ -19,6 +20,8 @@ from typing import Protocol
 from trueshot.config import Config
 from trueshot.hw.arming import ArmingSwitch
 from trueshot.hw.gpio import Gpio, HardwarePwm, LgpioGpio, SimGpio, SimPwm
+
+log = logging.getLogger(__name__)
 
 #: SimActuator hold between the simulated break and the simulated return to rest (no config key exists).
 SIM_HOLD_MS = 50.0
@@ -45,6 +48,34 @@ def preload_pulse_us(rest_us: float, fire_us: float, break_us: float, frac: floa
     if 0.0 < min_us < max_us and not min_us <= us <= max_us:
         return None
     return us
+
+
+def fire_pulse_us(rest_us: float, fire_us: float, break_us: float, overtravel_us: float,
+                  min_us: float = 0.0, max_us: float = 0.0) -> tuple[float, str | None]:
+    """(pulse a shot is actually driven to, warning or None): fire_us, pushed out to at least `overtravel_us` past
+    the marked break, never outside the calibrated travel.
+
+    The break is found by stepping the lever slowly (`trueshot find-break`); a real shot is one fast move against
+    the trigger spring, and a loaded hobby servo stops short of its commanded angle. With fire only 20 us past the
+    break, 3 of 4 live shots on 2026-11-28 never dropped the hammer (no knock on the IMU). No break marked, a break
+    outside rest..fire or overtravel_us <= 0: fire_us unchanged.
+    """
+    rest_us, fire_us = float(rest_us), float(fire_us)
+    break_us, over = float(break_us or 0.0), float(overtravel_us or 0.0)
+    if over <= 0.0 or break_us <= 0.0 or rest_us == fire_us:
+        return fire_us, None
+    d = 1.0 if fire_us > rest_us else -1.0
+    if not 0.0 < (break_us - rest_us) * d <= (fire_us - rest_us) * d:
+        return fire_us, None  # the break is not between rest and fire: nothing to measure the margin against
+    need = break_us + d * over
+    us = need if (need - fire_us) * d > 0.0 else fire_us
+    if 0.0 < min_us < max_us:
+        us = min(max_us, max(min_us, us))
+    margin = (us - break_us) * d
+    if margin + 1e-6 < over:
+        return us, (f"fire pulse {us:.0f} us is only {margin:.0f} us past the break ({break_us:.0f} us), "
+                    f"{over:.0f} us wanted: the travel limit stops it (actuator.servo.min_us/max_us)")
+    return us, None
 
 
 class Actuator(Protocol):
@@ -151,9 +182,17 @@ class ServoActuator(_BaseActuator):
         self.preload_max_s = max(0.0, float(getattr(s, "preload_max_s", 30.0) or 0.0))
         lo, hi = float(getattr(s, "min_us", 0.0) or 0.0), float(getattr(s, "max_us", 0.0) or 0.0)
         self.min_us, self.max_us = lo, hi
+        self.min_overtravel_us = max(0.0, float(getattr(s, "min_overtravel_us", 0.0) or 0.0))
         self.travel_error: str | None = None
+        self.overtravel_warning: str | None = None
         self.check_travel()
         self._limp()
+
+    @property
+    def fire_pulse_us(self) -> float:
+        """Where a shot drives the lever: fire_us, or further so it is min_overtravel_us past the break."""
+        return fire_pulse_us(self.rest_us, self.fire_us, self.break_us, self.min_overtravel_us,
+                             self.min_us, self.max_us)[0]
 
     def check_travel(self) -> str | None:
         """Re-validate rest/fire against the travel limits (call again after changing any of them)."""
@@ -167,6 +206,8 @@ class ServoActuator(_BaseActuator):
             err = ("servo travel limits are not calibrated (actuator.servo.min_us/max_us): "
                    "run `trueshot jog servo` and save lo / hi / rest / fire")
         self.travel_error = err
+        self.overtravel_warning = fire_pulse_us(self.rest_us, self.fire_us, self.break_us, self.min_overtravel_us,
+                                                lo, hi)[1]
         return err
 
     def _limp(self) -> None:
@@ -257,12 +298,13 @@ class ServoActuator(_BaseActuator):
             self._driving = True
             self._preloaded = False
             restart = getattr(self.pwm, "restart_pulse_us", None)
+            us = self.fire_pulse_us
             if was_driving and restart is not None:
                 # Parked at the pre-travel the PWM is running: a plain duty change waits for the next 20 ms frame
                 # (measured 2026-11-19: 38-57 ms spread). Restart the frame so the fire pulse goes out now.
-                restart(self.fire_us)
+                restart(us)
             else:
-                self.pwm.set_pulse_us(self.fire_us)
+                self.pwm.set_pulse_us(us)
         self._forget_finished()
         self._schedule(self.hold_s, self._return_to_rest)
         return True
@@ -541,7 +583,13 @@ def make_actuator(cfg: Config, gpio: Gpio, arming: ArmingSwitch) -> Actuator:
             pwm = HardwarePwm(s.pwm_chip, s.pwm_channel, s.frame_hz)
         else:
             pwm = SimPwm(s.pwm_chip, s.pwm_channel, s.frame_hz)
-        return ServoActuator(cfg, pwm, arming)
+        act = ServoActuator(cfg, pwm, arming)
+        if act.overtravel_warning:
+            log.warning("servo: %s", act.overtravel_warning)
+        elif act.fire_pulse_us != act.fire_us:
+            log.info("servo: a shot drives to %.0f us (fire_us %.0f, kept %.0f us past the break %.0f)",
+                     act.fire_pulse_us, act.fire_us, act.min_overtravel_us, act.break_us)
+        return act
     if kind == "pq12":
         return Pq12Actuator(cfg, gpio, arming)
     if kind == "sim":

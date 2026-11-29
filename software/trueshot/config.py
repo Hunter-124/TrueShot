@@ -322,6 +322,7 @@ class ServoConfig:
     break_us: float = 0.0
     preload_frac: float = 0.5
     preload_max_s: float = 30.0
+    min_overtravel_us: float = 0.0
 
 
 @dataclass

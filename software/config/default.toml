@@ -419,6 +419,11 @@ preload_frac = 0.5            # while the arming button is HELD the lever waits 
                               # to break_us, so a shot only travels the rest (shorter command -> break). 0 = off;
                               # capped at 0.9. Re-measure the trigger delay (trueshot latency-mic) after changing it
 preload_max_s = 30.0          # stop holding the pre-travel (go limp) after the button has been held this long; 0 = no limit
+min_overtravel_us = 40.0      # a shot drives the lever at least this far past break_us (fire_us is pushed out if it is
+                              # closer; never outside min_us..max_us; `trueshot doctor` warns if the limit stops it).
+                              # break_us is found by stepping slowly; a real shot is one fast move against the spring
+                              # and a loaded servo stops short. 20 us: 3 of 4 live shots of 2026-11-28 did not break.
+                              # 0 = off
 
 [actuator.pq12]
 pin_extend = 23

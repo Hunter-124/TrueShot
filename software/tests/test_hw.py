@@ -10,7 +10,7 @@ import pytest
 from trueshot.config import load_config
 from trueshot.hw import gpio as gpio_mod
 from trueshot.hw.actuator import (MAX_PRELOAD_FRAC, NoneActuator, Pq12Actuator, ServoActuator, SimActuator,
-                              make_actuator, preload_pulse_us)
+                              fire_pulse_us, make_actuator, preload_pulse_us)
 from trueshot.hw.arming import ArmingSwitch
 from pathlib import Path
 
@@ -218,12 +218,44 @@ def test_servo_release_while_idle_sends_nothing():
     assert _driven(pwm) == [] and pwm.pulse_us is None
 
 
+# --------------------------------------------------------------------------------------------- servo overtravel
+def test_fire_pulse_is_pushed_out_to_the_minimum_overtravel_past_the_break():
+    # this gun on 2026-11-28: rest 1497, break 1252, fire 1232 (20 us past) -> 3 of 4 shots did not break
+    assert fire_pulse_us(1497, 1232, 1252, 40, 1205, 1500) == (pytest.approx(1212.0), None)
+    assert fire_pulse_us(1497, 1200, 1252, 40, 1195, 1500) == (pytest.approx(1200.0), None)  # already further
+    assert fire_pulse_us(1420, 1530, 1510, 40, 1400, 1560) == (pytest.approx(1550.0), None)  # other direction
+    assert fire_pulse_us(1497, 1232, 0.0, 40) == (pytest.approx(1232.0), None)  # break not marked
+    assert fire_pulse_us(1497, 1232, 1252, 0.0) == (pytest.approx(1232.0), None)  # off
+    assert fire_pulse_us(1497, 1232, 1220, 40) == (pytest.approx(1232.0), None)  # break beyond fire: no reference
+    us, warn = fire_pulse_us(1497, 1232, 1252, 40, 1227, 1500)  # the travel limit stops it
+    assert us == pytest.approx(1227.0) and warn and "25 us past" in warn
+
+
+def test_servo_shot_goes_the_minimum_overtravel_past_the_break_and_warns_when_limited():
+    cfg = make_cfg()
+    s = cfg.actuator.servo
+    s.rest_us, s.fire_us, s.break_us, s.min_us, s.max_us = 1497.0, 1232.0, 1252.0, 1205.0, 1500.0
+    s.min_overtravel_us, s.preload_frac, s.hold_ms, s.return_ms = 40.0, 0.0, 30.0, 30.0
+    gpio, arming = build(cfg)
+    pwm = SimPwm(0, 0, s.frame_hz)
+    act = ServoActuator(cfg, pwm, arming)
+    assert act.overtravel_warning is None and act.fire_pulse_us == pytest.approx(1212.0)
+    arm(gpio, cfg, arming)
+    assert act.fire(time.monotonic_ns()) is True
+    assert pwm.pulse_us == pytest.approx(1212.0)
+    assert wait_for(lambda: pwm.pulse_us is None, 0.5)
+    act.min_us = 1227.0
+    act.check_travel()
+    assert act.travel_error is None and act.overtravel_warning  # still fires, as far as the limit allows
+    assert act.fire_pulse_us == pytest.approx(1227.0)
+
+
 # --------------------------------------------------------------------------------------------- servo pre-travel
 def _preload_cfg(frac: float = 0.5, max_s: float = 30.0):
     cfg = make_cfg()
     s = cfg.actuator.servo
-    s.rest_us, s.fire_us, s.break_us = 1420.0, 1530.0, 1510.0
-    s.min_us, s.max_us = 1400.0, 1550.0
+    s.rest_us, s.fire_us, s.break_us = 1420.0, 1550.0, 1510.0
+    s.min_us, s.max_us = 1400.0, 1560.0
     s.preload_frac, s.preload_max_s = frac, max_s
     s.hold_ms, s.return_ms = 30.0, 30.0
     return cfg
@@ -265,9 +297,9 @@ def test_servo_fires_from_the_pre_travel_and_does_not_re_preload_after_the_shot(
     arm(gpio, cfg, arming)
     assert wait_for(lambda: act.preloaded, 0.5)
     assert act.fire(time.monotonic_ns()) is True
-    assert pwm.pulse_us == pytest.approx(1530.0) and not act.preloaded
+    assert pwm.pulse_us == pytest.approx(1550.0) and not act.preloaded
     assert wait_for(lambda: pwm.pulse_us is None, 0.5)  # rest, then limp, button still held
-    assert [round(us) for us in _driven(pwm)] == [1465, 1530, 1420]
+    assert [round(us) for us in _driven(pwm)] == [1465, 1550, 1420]
 
 
 def test_servo_fire_from_pre_travel_restarts_the_pwm_frame_but_not_from_limp():
@@ -278,7 +310,7 @@ def test_servo_fire_from_pre_travel_restarts_the_pwm_frame_but_not_from_limp():
     arm(gpio, cfg, arming)
     assert wait_for(lambda: act.preloaded, 0.5)
     assert act.fire(time.monotonic_ns()) is True
-    assert pwm.restarts == 1 and pwm.pulse_us == pytest.approx(1530.0)
+    assert pwm.restarts == 1 and pwm.pulse_us == pytest.approx(1550.0)
 
     cfg2 = make_cfg()  # no pre-travel: the fire starts from limp, which already starts a fresh frame
     gpio2, arming2 = build(cfg2)
