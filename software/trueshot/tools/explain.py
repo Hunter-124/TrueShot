@@ -169,7 +169,9 @@ def explain_run(cfg, calib, source_spec='synthetic:skeet_crossing', seed=1, fram
             confirmed = selected is not None and selected.confirmed and selected.hits >= cfg.fire.min_track_hits
             range_ok = confirmed and cfg.fire.min_range_m <= dec.range_m <= cfg.fire.max_range_m
             elevation = dec.extra.get('clay_el_rad')
-            elevation_ok = range_ok and elevation is not None and elevation >= math.radians(cfg.fire.min_elevation_deg)
+            min_el = float(cfg.fire.min_elevation_deg)
+            el_pass = min_el <= -90.0 or (elevation is not None and elevation >= math.radians(min_el))
+            elevation_ok = range_ok and el_pass
             p_ok = elevation_ok and dec.p_hit >= cfg.fire.min_hit_probability
             best = p_ok and not any(p > dec.p_hit for p in dec.extra.get('future_p_hit', []))
             visible = truth['visible'] if truth is not None else None
@@ -201,7 +203,7 @@ def explain_run(cfg, calib, source_spec='synthetic:skeet_crossing', seed=1, fram
                         'range': rate * dtof_dr * float(track.range_sigma_m),
                         'miss': dec.miss_rad, 'pattern': dec.pattern_rad, 'sigma': dec.sigma_rad,
                         'range_ok': bool(cfg.fire.min_range_m <= dec.range_m <= cfg.fire.max_range_m),
-                        'elevation_ok': bool(elevation is not None and elevation >= math.radians(cfg.fire.min_elevation_deg)),
+                        'elevation_ok': bool(el_pass),
                     })
             if truth is not None:
                 row.update({k: v for k, v in truth.items() if k != 'visible'})

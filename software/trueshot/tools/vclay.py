@@ -304,7 +304,8 @@ class Bench:
                 continue
             R = press.R(t_exit)
             bore_w = _unit(R @ bore_g)
-            if bore_w[2] < math.sin(math.radians(float(self.cfg.fire.min_elevation_deg) + 2.0)):
+            min_el = float(self.cfg.fire.min_elevation_deg)
+            if min_el > -90.0 and bore_w[2] < math.sin(math.radians(min_el + 2.0)):
                 continue
             rng_m = float(rng.uniform(max(float(self.cfg.fire.min_range_m) + 4.0, 14.0),
                                       min(float(self.cfg.fire.max_range_m) - 4.0, 36.0)))

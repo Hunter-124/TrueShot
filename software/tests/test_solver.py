@@ -489,3 +489,29 @@ def test_the_age_gate_follows_the_front_end(scene_cfg):
     assert gate() == cfg.vision.track.fire_min_age_ms == 120.0
     cfg.vision.track.fire_min_age_ms = -1.0
     assert gate() == cfg.fire.min_track_age_ms
+
+
+@pytest.mark.parametrize("el_deg", [-35.0, -65.0])
+def test_no_minimum_elevation_by_default(scene_cfg, el_deg):
+    """Elevated sporting-clays stands shoot downward once armed: default fire.min_elevation_deg (-90)
+    disables the minimum-elevation gate, while an explicit override (e.g. -5 deg) still blocks."""
+    cfg, scene = scene_cfg
+    assert cfg.fire.min_elevation_deg <= -90.0
+    delay = scene.latency.fire_delay_s("servo")
+    el = math.radians(el_deg)
+    r_m = 25.0
+    z = r_m * math.sin(el)
+    xy = r_m * math.cos(el)
+    clay = lambda t_s: np.array([xy, -2.5 + 3.0 * t_s, z])  # noqa: E731
+    rate, best_frame = 0.25, 36
+    az_i, el_i = scene.ideal_aim(clay, T0 + best_frame * DT_NS, delay)
+    att = SwingAttitude(az_i - rate * (best_frame / FPS + delay), el_i, rate)
+    decisions = _run(cfg, scene, att, clay, 60)
+    assert _first_fire(decisions) is not None
+    assert not any(d.reason == "below min elevation" for d in decisions)
+
+    cfg.fire.min_elevation_deg = -5.0
+    blocked = _run(cfg, scene, att, clay, 60)
+    assert _first_fire(blocked) is None
+    assert any(d.reason == "below min elevation" for d in blocked)
+

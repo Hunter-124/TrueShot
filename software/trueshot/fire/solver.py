@@ -336,7 +336,7 @@ class FireSolver:
         elif not (fc.min_range_m <= float(track.range_m)
                   <= (max(self._far_limit, fc.max_range_m) if self._far_assume > 0.0 else fc.max_range_m)):
             reason = "range out of window"
-        elif g["clay_el"] < math.radians(fc.min_elevation_deg):
+        elif float(fc.min_elevation_deg) > -90.0 and g["clay_el"] < math.radians(fc.min_elevation_deg):
             reason = "below min elevation"
         else:
             period_ns = int(round(float(frame_period_s) * 1e9))

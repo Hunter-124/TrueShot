@@ -171,6 +171,13 @@ cfar_gain = 6.0               # ... plus this times the mean residual around it:
                               # own bar, open sky keeps the low one
 texture_gain = 2.0            # ... plus this times the mean |current - registered earlier frame| around it above what
                               # sensor noise gives: texture that does not register to the pixel raises its own bar
+subpixel = true               # refine 2-D-registered transforms to sub-pixel precision at working resolution (sparse
+                              # Huber Gauss-Newton) and use an exact unblurred 2x2 sub-pixel envelope instead of the
+                              # nearest-neighbor 3x3 box when both references lock (falls back to 3x3 on gyro-only
+                              # open sky, non-3 envelopes or local_field). Lifts detection recall in dense trees and
+                              # lowers backyard false tracks at equal Pi 3B frame time
+subpixel_cfar_gain = 10.0     # cfar_gain when the 2x2 sub-pixel envelope is active
+subpixel_texture_gain = 4.0   # texture_gain when the 2x2 sub-pixel envelope is active
 cfar_cell_px = 8              # the mean residual is taken over cells of this size (working px), smoothed over 5 x 5 cells
 min_area_px = 2               # working px
 max_area_px = 2500            # working px
@@ -371,7 +378,7 @@ recoil_detect_g = 3.0         # live fire: |accel| this far from 1 g (held for s
 recoil_window_ms = 500.0      # Logged as recoil/no_recoil events; `trueshot latency-recoil` calibrates the trigger delay from them
 min_range_m = 8.0
 max_range_m = 40.0
-min_elevation_deg = -5.0
+min_elevation_deg = -90.0     # minimum clay elevation angle (deg); <= -90 disables the gate (elevated sporting-clays stands shoot downward once armed)
 gun_accel_decay_s = 0.02      # swing extrapolation over the trigger delay (fire/solver.py _geometry): the gun's angular
                               # acceleration fades with this time constant (0 = kept for the whole delay). Range day
                               # 2026-11-17, 164 ms ahead, frames with a target: bore error rms 2.19 -> 1.00 deg

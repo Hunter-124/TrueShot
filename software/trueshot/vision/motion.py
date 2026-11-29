@@ -464,6 +464,204 @@ def motion_kernel(cur, ref_a, ref_b, src_valid, mask, offs_a, offs_b, gain_a, ga
     return bufs.D, bufs.binary, bufs.thr, mD, sigma_n
 
 
+def align_gn_2d(cur: np.ndarray, ref: np.ndarray, m_work: np.ndarray, mask: np.ndarray | None,
+                a: float = 1.0, b: float = 0.0) -> tuple[float, float, bool]:
+    """C port (trueshot_motion_gn2d). Sparse Huber-weighted 2-D Gauss-Newton refinement of m_work (cur -> ref)
+    at working resolution; returns (du, dv, ok) in ref working pixels."""
+    h, w = cur.shape
+    if h < 20 or w < 20:
+        return 0.0, 0.0, False
+    ys = np.arange(8, h - 8, 4, dtype=np.int32)
+    xs = np.arange(8, w - 8, 4, dtype=np.int32)
+    if ys.size * xs.size < 40:
+        return 0.0, 0.0, False
+    yy, xx = np.meshgrid(ys, xs, indexing="ij")
+    yy, xx = yy.ravel(), xx.ravel()
+    if mask is not None:
+        keep = mask[yy, xx] != 0
+        yy, xx = yy[keep], xx[keep]
+    nv = int(yy.size)
+    if nv < 40:
+        return 0.0, 0.0, False
+    gx = cur[yy, xx + 1].astype(np.int32) - cur[yy, xx - 1].astype(np.int32)
+    gy = cur[yy + 1, xx].astype(np.int32) - cur[yy - 1, xx].astype(np.int32)
+    g2 = gx.astype(np.int64) * gx + gy.astype(np.int64) * gy
+    k70 = int(0.70 * float(nv - 1))
+    q70 = float(np.partition(g2.astype(np.float64), k70)[k70])
+    thr = int(q70) if q70 > 96.0 else 96
+    sel = g2 >= thr
+    gx, gy, xx, yy = gx[sel], gy[sel], xx[sel], yy[sel]
+    ng = int(yy.size)
+    if ng < 30:
+        return 0.0, 0.0, False
+    stride = max(1, ng // 350)
+    gx, gy, xx, yy = gx[::stride], gy[::stride], xx[::stride], yy[::stride]
+    m_arr = np.asarray(m_work, dtype=np.float64)
+    h00, h01, h02 = float(m_arr[0, 0]), float(m_arr[0, 1]), float(m_arr[0, 2])
+    h10, h11, h12 = float(m_arr[1, 0]), float(m_arr[1, 1]), float(m_arr[1, 2])
+    h20, h21, h22 = float(m_arr[2, 0]), float(m_arr[2, 1]), float(m_arr[2, 2])
+    rx0_l: list[float] = []
+    ry0_l: list[float] = []
+    gxf_l: list[float] = []
+    gyf_l: list[float] = []
+    cv_l: list[float] = []
+    for xi_i, yi_i, gxi, gyi in zip(xx.tolist(), yy.tolist(), gx.tolist(), gy.tolist()):
+        xi, yi = float(xi_i), float(yi_i)
+        zz = h20 * xi + h21 * yi + h22
+        if not (zz > 0.1):
+            continue
+        rx0_l.append((h00 * xi + h01 * yi + h02) / zz)
+        ry0_l.append((h10 * xi + h11 * yi + h12) / zz)
+        gxf_l.append(0.5 * float(gxi))
+        gyf_l.append(0.5 * float(gyi))
+        cv_l.append(float(cur[yi_i, xi_i]))
+    m_pts = len(rx0_l)
+    if m_pts < 30:
+        return 0.0, 0.0, False
+    du = dv = 0.0
+    a, b = float(a), float(b)
+    wx_lim, hy_lim = float(w - 2), float(h - 2)
+    ref_flat = ref.ravel().tolist()
+    for _ in range(5):
+        res_l: list[float] = []
+        gxa_l: list[float] = []
+        gya_l: list[float] = []
+        for k in range(m_pts):
+            px, py = rx0_l[k] + du, ry0_l[k] + dv
+            if not (px >= 1.0 and px < wx_lim and py >= 1.0 and py < hy_lim):
+                continue
+            x0, y0 = int(math.floor(px)), int(math.floor(py))
+            fx, fy = px - float(x0), py - float(y0)
+            omx, omy = 1.0 - fx, 1.0 - fy
+            q0 = y0 * w + x0
+            q1 = q0 + w
+            wv = ((omx * omy) * float(ref_flat[q0]) + (fx * omy) * float(ref_flat[q0 + 1])
+                  + (omx * fy) * float(ref_flat[q1]) + (fx * fy) * float(ref_flat[q1 + 1]))
+            res_l.append((a * wv + b) - cv_l[k])
+            gxa_l.append(gxf_l[k])
+            gya_l.append(gyf_l[k])
+        na = len(res_l)
+        if na < 30:
+            return 0.0, 0.0, False
+        sres = sorted(res_l)
+        med = (0.0 + sres[na // 2]) / 1.0 if (na & 1) else (0.0 + (sres[na // 2 - 1] + sres[na // 2])) / 2.0
+        H00 = H01 = H11 = b0 = b1 = 0.0
+        for j in range(na):
+            r = res_l[j] - med
+            ar = abs(r)
+            wt = 6.0 / ar if ar > 6.0 else 1.0
+            wgx, wgy = wt * gxa_l[j], wt * gya_l[j]
+            H00 += wgx * gxa_l[j]
+            H01 += wgx * gya_l[j]
+            H11 += wgy * gya_l[j]
+            b0 += wgx * r
+            b1 += wgy * r
+        det = H00 * H11 - H01 * H01
+        if not (det >= 1e-2) or not math.isfinite(det):
+            return 0.0, 0.0, False
+        ddu = -(H11 * b0 - H01 * b1) / det
+        ddv = -(-H01 * b0 + H00 * b1) / det
+        du += ddu
+        dv += ddv
+        if not (math.isfinite(du) and math.isfinite(dv)) or abs(du) > 3.0 or abs(dv) > 3.0:
+            return 0.0, 0.0, False
+        if abs(ddu) < 0.01 and abs(ddv) < 0.01:
+            break
+    return du, dv, True
+
+
+def _warp_2x2_plane(ref: np.ndarray, sv: np.ndarray, m_work: np.ndarray, g: int, o: int, block: int = WARP_BLOCK):
+    """Python reference for mo_warp_2x2_row over the whole image: returns (w_img, v_img, lo_img, hi_img)."""
+    h, w = ref.shape
+    nb = (w + block - 1) // block
+    m = np.asarray(m_work, dtype=np.float64)
+    ys = np.arange(h, dtype=np.float64)[:, None]
+    x0s = (np.arange(nb, dtype=np.int32) * block)[None, :]
+    x1s = np.minimum(x0s + block, w)
+    spans = x1s - x0s
+
+    def proj(x_arr):
+        xf = x_arr.astype(np.float64)
+        den = m[2, 0] * xf + m[2, 1] * ys + m[2, 2]
+        bad = (np.abs(den) < 1e-12) | (~np.isfinite(den))
+        safe = np.where(bad, 1.0, den)
+        px = np.where(bad, -16000.0, (m[0, 0] * xf + m[0, 1] * ys + m[0, 2]) / safe)
+        py = np.where(bad, -16000.0, (m[1, 0] * xf + m[1, 1] * ys + m[1, 2]) / safe)
+        px = np.where(np.isfinite(px), np.clip(px, -16000.0, 16000.0), -16000.0)
+        py = np.where(np.isfinite(py), np.clip(py, -16000.0, 16000.0), -16000.0)
+        return px, py
+
+    rx0, ry0 = proj(x0s)
+    rx1, ry1 = proj(x1s - 1)
+    u0 = np.floor(rx0 * 65536.0 + 0.5).astype(np.int32)
+    v0 = np.floor(ry0 * 65536.0 + 0.5).astype(np.int32)
+    inv = np.where(spans > 1, 65536.0 / np.maximum(spans - 1, 1), 0.0)
+    du = np.where(spans > 1, np.floor((rx1 - rx0) * inv + 0.5), 0.0).astype(np.int32)
+    dv = np.where(spans > 1, np.floor((ry1 - ry0) * inv + 0.5), 0.0).astype(np.int32)
+    k = np.arange(block, dtype=np.int32)[None, None, :]
+    u = (u0[:, :, None] + du[:, :, None] * k).reshape(h, nb * block)[:, :w]
+    v = (v0[:, :, None] + dv[:, :, None] * k).reshape(h, nb * block)[:, :w]
+    pos = (u >= 0) & (v >= 0)
+    ix = np.where(pos, u >> 16, -1)
+    iy = np.where(pos, v >> 16, -1)
+    inb = pos & (ix < w - 1) & (iy < h - 1)
+    xc = np.clip(ix, 0, max(w - 2, 0))
+    yc = np.clip(iy, 0, max(h - 2, 0))
+    if h >= 2 and w >= 2:
+        p00 = ref[yc, xc].astype(np.int32)
+        p10 = ref[yc, xc + 1].astype(np.int32)
+        p01 = ref[yc + 1, xc].astype(np.int32)
+        p11 = ref[yc + 1, xc + 1].astype(np.int32)
+        vld = np.where(inb, sv[yc, xc] & sv[yc, xc + 1] & sv[yc + 1, xc] & sv[yc + 1, xc + 1], np.uint8(0))
+        fx = (u >> 8) & 255
+        fy = (v >> 8) & 255
+        lo = np.minimum(np.minimum(p00, p10), np.minimum(p01, p11))
+        hi = np.maximum(np.maximum(p00, p10), np.maximum(p01, p11))
+        top = p00 * (256 - fx) + p10 * fx
+        bot = p01 * (256 - fx) + p11 * fx
+        bil = (top * (256 - fy) + bot * fy + 32768) >> 16
+        gi, oi = int(g), int(o)
+        w_img = np.where(inb, np.clip((bil.astype(np.int64) * gi + oi) >> 8, 0, 255), 0).astype(np.uint8)
+        lo_img = np.where(inb, np.clip((lo.astype(np.int64) * gi + oi) >> 8, 0, 255), 0).astype(np.uint8)
+        hi_img = np.where(inb, np.clip((hi.astype(np.int64) * gi + oi) >> 8, 0, 255), 0).astype(np.uint8)
+    else:
+        z = np.zeros((h, w), np.uint8)
+        return z, z.copy(), z.copy(), z.copy()
+    return w_img, vld.astype(np.uint8), lo_img, hi_img
+
+
+def motion_kernel_2x2(cur, ref_a, ref_b, src_valid, mask, ma, mb, gain_a, gain_b, cell: int,
+                      t_min_dn: float, noise_k: float, cfar_gain: float, texture_gain: float, bufs: KernelBuffers,
+                      block: int = WARP_BLOCK):
+    """C port (trueshot_motion_kernel_2x2). Exact unblurred 2x2 sub-pixel envelope kernel with Q16 span stepping."""
+    wa, va, loA, hiA = _warp_2x2_plane(ref_a, src_valid, ma, gain_a[0], gain_a[1], block)
+    wb, vb, loB, hiB = _warp_2x2_plane(ref_b, src_valid, mb, gain_b[0], gain_b[1], block)
+    bufs.wa[...] = wa
+    bufs.wb[...] = wb
+    bufs.va[...] = va
+    bufs.vb[...] = vb
+    valid = bufs.env["t1"]
+    cv2.bitwise_and(va, vb, dst=valid)
+    if mask is not None:
+        cv2.bitwise_and(valid, mask, dst=valid)
+    bA = cv2.subtract(cur, hiA)
+    bB = cv2.subtract(cur, hiB)
+    dA = cv2.subtract(loA, cur)
+    dB = cv2.subtract(loB, cur)
+    cv2.min(bA, bB, dst=bA)
+    cv2.min(dA, dB, dst=dA)
+    cv2.max(bA, dA, dst=bufs.D)
+    cv2.bitwise_and(bufs.D, valid, dst=bufs.D)
+    SA, NA = cell_absdiff_sums(cur, bufs.wa, valid, cell)
+    SD = cell_sums(bufs.D, cell)
+    ND = np.maximum(cell_sums((valid != 0).view(np.uint8), cell), 1)
+    sigma_n = noise_sigma_from_cells(SA, NA, cell)
+    thr, mD = threshold_cells(SD, ND, SA, NA, sigma_n, t_min_dn, noise_k, cfar_gain, texture_gain, cell)
+    bufs.thr[...] = thr
+    compare_cells(bufs.D, bufs.thr, cell, bufs.binary)
+    return bufs.D, bufs.binary, bufs.thr, mD, sigma_n
+
+
 # =============================================================================================== helpers
 _RECTS: dict = {}
 
@@ -637,6 +835,8 @@ class _NativeMotion:
         self.offs = [np.zeros((hw, nbw), np.int32) for _ in range(4)]
         self.rxw, self.ryw = np.zeros((hw, nbw)), np.zeros((hw, nbw))
         self.mat = np.zeros((3, 3))
+        self.mat_b = np.zeros((3, 3))
+        self.gn_shift = np.zeros(2)
         b = det._bufs
         cell = b.thr.shape
         self.mD = np.zeros(cell)
@@ -702,6 +902,31 @@ class _NativeMotion:
         if self.K.reg2(self.reg_ref, rd):
             raise MemoryError("trueshot_motion_reg2")
         return r.a, r.b, (r.gq[0], r.gq[1]), (self.field.copy() if use_field else None)
+
+    def gn2d(self, cur: _Slot, ref: _Slot, mw, a: float, b: float) -> tuple[float, float, bool]:
+        """Sparse Huber 2-D Gauss-Newton shift refinement at working resolution (trueshot_motion_gn2d)."""
+        hw, ww = self.det._wshape
+        np.copyto(self.mat, mw)
+        ok = self.K.gn2d(cur.addr[0], ref.addr[0], self.kp.mask, hw, ww, self.mat.ctypes.data,
+                         float(a), float(b), self.gn_shift.ctypes.data)
+        return float(self.gn_shift[0]), float(self.gn_shift[1]), bool(ok)
+
+    def kernel_2x2(self, slot: _Slot, A: _Slot, B: _Slot, ma, mb, info_a: dict, info_b: dict):
+        """Single-pass sub-pixel 2x2 envelope kernel (trueshot_motion_kernel_2x2)."""
+        K, vc, kp = self.K, self.det.vc, self.kp
+        np.copyto(self.mat, ma)
+        np.copyto(self.mat_b, mb)
+        kp.cur, kp.ref_a, kp.ref_b = slot.addr[0], A.addr[0], B.addr[0]
+        kp.ga, kp.oa = info_a["gq"]
+        kp.gb, kp.ob = info_b["gq"]
+        kp.env, kp.cell = 2, max(2, int(vc.cfar_cell_px))
+        kp.t_min_dn, kp.noise_k = float(vc.t_min_dn), float(vc.noise_k)
+        kp.cfar_gain = float(getattr(vc, "subpixel_cfar_gain", vc.cfar_gain))
+        kp.texture_gain = float(getattr(vc, "subpixel_texture_gain", vc.texture_gain))
+        if K.kernel_2x2(self.kp_ref, self.mat.ctypes.data, self.mat_b.ctypes.data):
+            raise MemoryError("trueshot_motion_kernel_2x2")
+        b = self.det._bufs
+        return b.D, b.binary, b.thr, self.mD, kp.sigma_n
 
     def kernel(self, slot: _Slot, A: _Slot, B: _Slot, ma, mb, info_a: dict, info_b: dict):
         """block_offsets (+ _field_extra) of both references and motion_kernel: (D, binary, thr, mD, sigma_n)."""
@@ -1010,6 +1235,19 @@ class MotionDetector:
                 apply_gain_q8(wf, gq[0], gq[1], wf)
                 info["field"] = self._local_field(cur, wf, vf, rxf, ryf, rd)
                 info["field_ok"] = self._field_ok.copy()
+        info["gn_ok"] = False
+        if ok and bool(getattr(self.vc, "subpixel", True)) and not self.use_field:
+            mw = self._lw @ m @ self._lwi
+            if nat is not None:
+                du, dv, gn_ok = nat.gn2d(cur, ref, mw, info["gain"], info["offset"])
+            else:
+                du, dv, gn_ok = align_gn_2d(cur.work, ref.work, mw, self._mask_d, info["gain"], info["offset"])
+            info["gn_ok"] = gn_ok
+            if gn_ok:
+                s = float(self.scale)
+                m = _translate(du * s, dv * s) @ m
+                sh = info["shift"]
+                info["shift"] = (sh[0] + du * s, sh[1] + dv * s)
         if want_oracle:
             info["oracle"] = _phase_oracle(cur.fine, ref.fine, _at_level(prior, rd)) * rd
         return m, info
@@ -1304,14 +1542,29 @@ class MotionDetector:
         # ---- kernel
         Lw, Lwi = self._lw, self._lwi
         cell = max(2, int(vc.cfar_cell_px))
+        env = max(1, int(vc.envelope_px))
+        ma_w = Lw @ m_a @ Lwi
+        mb_w = Lw @ m_b @ Lwi
+        use_2x2 = (bool(getattr(vc, "subpixel", True)) and env == 3
+                   and bool(info_a.get("gn_ok")) and bool(info_b.get("gn_ok"))
+                   and info_a["field"] is None and info_b["field"] is None)
         if nat is not None:
-            D, binary, thr, mD, sig = nat.kernel(slot, A, B, Lw @ m_a @ Lwi, Lw @ m_b @ Lwi, info_a, info_b)
+            if use_2x2:
+                D, binary, thr, mD, sig = nat.kernel_2x2(slot, A, B, ma_w, mb_w, info_a, info_b)
+            else:
+                D, binary, thr, mD, sig = nat.kernel(slot, A, B, ma_w, mb_w, info_a, info_b)
+        elif use_2x2:
+            D, binary, thr, mD, sig = motion_kernel_2x2(
+                slot.work, A.work, B.work, self._srcv_w, self._mask_d, ma_w, mb_w, info_a["gq"], info_b["gq"],
+                cell, float(vc.t_min_dn), float(vc.noise_k),
+                float(getattr(vc, "subpixel_cfar_gain", vc.cfar_gain)),
+                float(getattr(vc, "subpixel_texture_gain", vc.texture_gain)), self._bufs)
         else:
-            oa = block_offsets(Lw @ m_a @ Lwi, *self._wshape, extra=self._field_extra(info_a["field"], H, W))
-            ob = block_offsets(Lw @ m_b @ Lwi, *self._wshape, extra=self._field_extra(info_b["field"], H, W))
+            oa = block_offsets(ma_w, *self._wshape, extra=self._field_extra(info_a["field"], H, W))
+            ob = block_offsets(mb_w, *self._wshape, extra=self._field_extra(info_b["field"], H, W))
             D, binary, thr, mD, sig = motion_kernel(
                 slot.work, A.work, B.work, self._srcv_w, self._mask_d, oa[:2], ob[:2], info_a["gq"], info_b["gq"],
-                max(1, int(vc.envelope_px)), cell, float(vc.t_min_dn), float(vc.noise_k), float(vc.cfar_gain),
+                env, cell, float(vc.t_min_dn), float(vc.noise_k), float(vc.cfar_gain),
                 float(vc.texture_gain), self._bufs)
         self.noise_sigma = sig
         if float(getattr(vc, "slow_gain", 0.0) or 0.0) > 1.0:

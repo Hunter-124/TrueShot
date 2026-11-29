@@ -1470,7 +1470,7 @@ TRUESHOT_API int trueshot_front_cells(const uint8_t *absd, int32_t h, int32_t w,
  * "linear" method, medians the mean of the two middle values, max / min where Python's builtins are used have
  * their argument-order semantics. Anything computed with BLAS / LAPACK / cv2.findHomography in the reference
  * (the prior, the level matrices) stays in Python and is passed in. */
-#define TRUESHOT_MOTION_ABI 5
+#define TRUESHOT_MOTION_ABI 6
 #if defined(__ARM_NEON) || defined(__aarch64__)
 #include <arm_neon.h>
 #endif
@@ -2657,6 +2657,263 @@ TRUESHOT_API int trueshot_motion_kernel(trueshot_motion_kparams *p) {
                                    p->abs_to_sigma);
     if (trueshot_motion_threshold(p->SD, p->ND, p->SA, p->NA, ch, cw, p->sigma_n, p->t_min_dn, p->noise_k, p->cfar_gain,
                               p->texture_gain, p->abs_to_sigma, p->cfar_box, p->cfar_guard, p->thr, p->mD))
+        return -1;
+    trueshot_motion_compare(p->D, h, w, p->thr, cw, cell, p->binary);
+    return 0;
+}
+
+/* Sparse Huber-weighted 2-D Gauss-Newton shift refinement at working resolution.
+ * Refines m_work (3x3 row-major cur -> ref) by a sub-pixel translation (du, dv) in ref working pixels.
+ * Returns 1 on convergence (writes out_shift[0..1]), 0 on abort / insufficient texture (writes 0, 0). */
+TRUESHOT_API int trueshot_motion_gn2d(const uint8_t *cur, const uint8_t *ref, const uint8_t *mask, int32_t h,
+                                      int32_t w, const double *m_work, double a, double b, double *out_shift) {
+    out_shift[0] = 0.0;
+    out_shift[1] = 0.0;
+    if (h < 20 || w < 20) return 0;
+    const int ny = (h - 16 + 3) / 4, nx = (w - 16 + 3) / 4;
+    const int cap = ny * nx;
+    if (cap < 40) return 0;
+    int32_t *gx_all = (int32_t *)malloc((size_t)cap * 4 * sizeof(int32_t));
+    double *g2_sel = (double *)malloc((size_t)cap * sizeof(double));
+    if (!gx_all || !g2_sel) { free(gx_all); free(g2_sel); return 0; }
+    int32_t *gy_all = gx_all + cap, *x_all = gy_all + cap, *y_all = x_all + cap;
+    int nv = 0;
+    for (int y = 8; y < h - 8; y += 4) {
+        const uint8_t *rm = cur + (size_t)(y - 1) * w, *r0 = cur + (size_t)y * w, *rp = cur + (size_t)(y + 1) * w;
+        const uint8_t *mk = mask ? mask + (size_t)y * w : NULL;
+        for (int x = 8; x < w - 8; x += 4) {
+            if (mk && !mk[x]) continue;
+            const int gx = (int)r0[x + 1] - (int)r0[x - 1];
+            const int gy = (int)rp[x] - (int)rm[x];
+            gx_all[nv] = gx;
+            gy_all[nv] = gy;
+            x_all[nv] = x;
+            y_all[nv] = y;
+            g2_sel[nv] = (double)(gx * gx + gy * gy);
+            nv++;
+        }
+    }
+    if (nv < 40) { free(gx_all); free(g2_sel); return 0; }
+    const int k70 = (int)(0.70 * (double)(nv - 1));
+    const double q70 = mo_select(g2_sel, nv, k70);
+    const int64_t thr = q70 > 96.0 ? (int64_t)q70 : 96;
+    int ng = 0;
+    for (int i = 0; i < nv; i++) {
+        const int64_t g2 = (int64_t)gx_all[i] * gx_all[i] + (int64_t)gy_all[i] * gy_all[i];
+        if (g2 >= thr) {
+            gx_all[ng] = gx_all[i];
+            gy_all[ng] = gy_all[i];
+            x_all[ng] = x_all[i];
+            y_all[ng] = y_all[i];
+            ng++;
+        }
+    }
+    free(g2_sel);
+    if (ng < 30) { free(gx_all); return 0; }
+    int stride = ng / 350;
+    if (stride < 1) stride = 1;
+    const int max_m = (ng + stride - 1) / stride;
+    double *buf = (double *)malloc((size_t)max_m * 9 * sizeof(double));
+    if (!buf) { free(gx_all); return 0; }
+    double *rx0 = buf, *ry0 = rx0 + max_m, *gxf = ry0 + max_m, *gyf = gxf + max_m, *cv = gyf + max_m;
+    double *res = cv + max_m, *tmp_res = res + max_m, *gxa = tmp_res + max_m, *gya = gxa + max_m;
+    const double h00 = m_work[0], h01 = m_work[1], h02 = m_work[2];
+    const double h10 = m_work[3], h11 = m_work[4], h12 = m_work[5];
+    const double h20 = m_work[6], h21 = m_work[7], h22 = m_work[8];
+    int m = 0;
+    for (int i = 0; i < ng; i += stride) {
+        const double xi = (double)x_all[i], yi = (double)y_all[i];
+        const double zz = h20 * xi + h21 * yi + h22;
+        if (!(zz > 0.1)) continue;
+        rx0[m] = (h00 * xi + h01 * yi + h02) / zz;
+        ry0[m] = (h10 * xi + h11 * yi + h12) / zz;
+        gxf[m] = 0.5 * (double)gx_all[i];
+        gyf[m] = 0.5 * (double)gy_all[i];
+        cv[m] = (double)cur[(size_t)y_all[i] * w + x_all[i]];
+        m++;
+    }
+    free(gx_all);
+    if (m < 30) { free(buf); return 0; }
+    double du = 0.0, dv = 0.0;
+    const double wx_lim = (double)(w - 2), hy_lim = (double)(h - 2);
+    for (int it = 0; it < 5; it++) {
+        int na = 0;
+        for (int k = 0; k < m; k++) {
+            const double px = rx0[k] + du, py = ry0[k] + dv;
+            if (!(px >= 1.0 && px < wx_lim && py >= 1.0 && py < hy_lim)) continue;
+            const int x0 = (int)floor(px), y0 = (int)floor(py);
+            const double fx = px - (double)x0, fy = py - (double)y0;
+            const double omx = 1.0 - fx, omy = 1.0 - fy;
+            const size_t q0 = (size_t)y0 * w + x0, q1 = q0 + w;
+            const double wv = (omx * omy) * (double)ref[q0] + (fx * omy) * (double)ref[q0 + 1]
+                              + (omx * fy) * (double)ref[q1] + (fx * fy) * (double)ref[q1 + 1];
+            res[na] = (a * wv + b) - cv[k];
+            tmp_res[na] = res[na];
+            gxa[na] = gxf[k];
+            gya[na] = gyf[k];
+            na++;
+        }
+        if (na < 30) { free(buf); return 0; }
+        const double med = mo_median(tmp_res, na);
+        double H00 = 0.0, H01 = 0.0, H11 = 0.0, b0 = 0.0, b1 = 0.0;
+        for (int j = 0; j < na; j++) {
+            const double r = res[j] - med;
+            const double ar = fabs(r);
+            const double wt = ar > 6.0 ? 6.0 / ar : 1.0;
+            const double wgx = wt * gxa[j], wgy = wt * gya[j];
+            H00 += wgx * gxa[j];
+            H01 += wgx * gya[j];
+            H11 += wgy * gya[j];
+            b0 += wgx * r;
+            b1 += wgy * r;
+        }
+        const double det = H00 * H11 - H01 * H01;
+        if (!(det >= 1e-2) || !isfinite(det)) { free(buf); return 0; }
+        const double ddu = -(H11 * b0 - H01 * b1) / det;
+        const double ddv = -(-H01 * b0 + H00 * b1) / det;
+        du += ddu;
+        dv += ddv;
+        if (!isfinite(du) || !isfinite(dv) || fabs(du) > 3.0 || fabs(dv) > 3.0) { free(buf); return 0; }
+        if (fabs(ddu) < 0.01 && fabs(ddv) < 0.01) break;
+    }
+    free(buf);
+    out_shift[0] = du;
+    out_shift[1] = dv;
+    return 1;
+}
+
+static inline uint8_t mo_gain_u8(int val, int64_t g, int64_t o) {
+    const int64_t t = ((int64_t)val * g + o) >> 8;
+    return t < 0 ? 0 : t > 255 ? 255 : (uint8_t)t;
+}
+
+static inline void mo_proj_clamp(const double *m, double x, double y, double *rx, double *ry) {
+    const double den = m[6] * x + m[7] * y + m[8];
+    if (fabs(den) < 1e-12 || !isfinite(den)) {
+        *rx = -16000.0;
+        *ry = -16000.0;
+        return;
+    }
+    double px = (m[0] * x + m[1] * y + m[2]) / den;
+    double py = (m[3] * x + m[4] * y + m[5]) / den;
+    if (!isfinite(px) || px < -16000.0) px = -16000.0;
+    else if (px > 16000.0) px = 16000.0;
+    if (!isfinite(py) || py < -16000.0) py = -16000.0;
+    else if (py > 16000.0) py = 16000.0;
+    *rx = px;
+    *ry = py;
+}
+
+static void mo_warp_2x2_row(const uint8_t *ref, const uint8_t *sv, int h, int w, int y, int block, const double *m,
+                            int64_t g, int64_t o, uint8_t *restrict wrow, uint8_t *restrict vrow,
+                            uint8_t *restrict lorow, uint8_t *restrict hirow) {
+    const int nb = (w + block - 1) / block;
+    const double yd = (double)y;
+    for (int b = 0; b < nb; b++) {
+        const int x0 = b * block, x1 = mo_imin(x0 + block, w), span = x1 - x0;
+        double rx0, ry0;
+        mo_proj_clamp(m, (double)x0, yd, &rx0, &ry0);
+        int32_t u = (int32_t)floor(rx0 * 65536.0 + 0.5);
+        int32_t v = (int32_t)floor(ry0 * 65536.0 + 0.5);
+        int32_t du = 0, dv = 0;
+        if (span > 1) {
+            double rx1, ry1;
+            mo_proj_clamp(m, (double)(x1 - 1), yd, &rx1, &ry1);
+            const double inv = 65536.0 / (double)(span - 1);
+            du = (int32_t)floor((rx1 - rx0) * inv + 0.5);
+            dv = (int32_t)floor((ry1 - ry0) * inv + 0.5);
+        }
+        for (int x = x0; x < x1; x++) {
+            if (u >= 0 && v >= 0) {
+                const int ix = u >> 16, iy = v >> 16;
+                if (ix < w - 1 && iy < h - 1) {
+                    const int fx = (u >> 8) & 255, fy = (v >> 8) & 255;
+                    const size_t q0 = (size_t)iy * w + ix, q1 = q0 + w;
+                    const int p00 = ref[q0], p10 = ref[q0 + 1], p01 = ref[q1], p11 = ref[q1 + 1];
+                    vrow[x] = (uint8_t)(sv[q0] & sv[q0 + 1] & sv[q1] & sv[q1 + 1]);
+                    int lo = p00 < p10 ? p00 : p10;
+                    const int lo2 = p01 < p11 ? p01 : p11;
+                    if (lo2 < lo) lo = lo2;
+                    int hi = p00 > p10 ? p00 : p10;
+                    const int hi2 = p01 > p11 ? p01 : p11;
+                    if (hi2 > hi) hi = hi2;
+                    const int top = p00 * (256 - fx) + p10 * fx;
+                    const int bot = p01 * (256 - fx) + p11 * fx;
+                    const int bil = (top * (256 - fy) + bot * fy + 32768) >> 16;
+                    wrow[x] = mo_gain_u8(bil, g, o);
+                    lorow[x] = mo_gain_u8(lo, g, o);
+                    hirow[x] = mo_gain_u8(hi, g, o);
+                } else {
+                    vrow[x] = 0; wrow[x] = 0; lorow[x] = 0; hirow[x] = 0;
+                }
+            } else {
+                vrow[x] = 0; wrow[x] = 0; lorow[x] = 0; hirow[x] = 0;
+            }
+            u += du;
+            v += dv;
+        }
+    }
+}
+
+/* Single-pass sub-pixel exact 2x2 unblurred envelope kernel: Q16 span warp + 2x2 min/max envelope + bilinear wa
+ * + photometric gain + cell statistics + noise + CFAR + compare. Matches motion_kernel_2x2 bit for bit. */
+TRUESHOT_API int trueshot_motion_kernel_2x2(trueshot_motion_kparams *p, const double *ma, const double *mb) {
+    const int h = p->h, w = p->w, cell = p->cell, rs = p->row_step, block = p->block;
+    const int ch = (h + cell - 1) / cell, cw = (w + cell - 1) / cell;
+    uint8_t *rowbuf = (uint8_t *)malloc(4 * (size_t)(w > 0 ? w : 1));
+    if (!rowbuf) return -1;
+    uint8_t *loA = rowbuf, *hiA = loA + w, *loB = hiA + w, *hiB = loB + w;
+    memset(p->SD, 0, (size_t)ch * cw * sizeof(int64_t));
+    memset(p->ND, 0, (size_t)ch * cw * sizeof(int64_t));
+    memset(p->SA, 0, (size_t)ch * cw * sizeof(int64_t));
+    memset(p->NA, 0, (size_t)ch * cw * sizeof(int64_t));
+    for (int y = 0; y < h; y++) {
+        const size_t off = (size_t)y * w;
+        uint8_t *restrict wa_r = p->wa + off, *restrict va_r = p->va + off;
+        uint8_t *restrict wb_r = p->wb + off, *restrict vb_r = p->vb + off;
+        uint8_t *restrict D_r = p->D + off;
+        const uint8_t *restrict cur_r = p->cur + off;
+        const uint8_t *restrict mk_r = p->mask ? p->mask + off : NULL;
+        mo_warp_2x2_row(p->ref_a, p->src_valid, h, w, y, block, ma, p->ga, p->oa, wa_r, va_r, loA, hiA);
+        mo_warp_2x2_row(p->ref_b, p->src_valid, h, w, y, block, mb, p->gb, p->ob, wb_r, vb_r, loB, hiB);
+        const size_t ci = (size_t)(y / cell) * cw;
+        const int do_sa = (rs >= 1 && y % rs == 0);
+        for (int j = 0; j < cw; j++) {
+            const int x0 = j * cell, x1 = mo_imin(x0 + cell, w);
+            uint32_t sd = 0, nd = 0, sa = 0, na = 0;
+            for (int x = x0; x < x1; x++) {
+                const uint8_t c = cur_r[x];
+                const uint8_t v = (uint8_t)(va_r[x] & vb_r[x] & (mk_r ? mk_r[x] : 0xFF));
+                const uint8_t bA = c > hiA[x] ? (uint8_t)(c - hiA[x]) : 0;
+                const uint8_t bB = c > hiB[x] ? (uint8_t)(c - hiB[x]) : 0;
+                const uint8_t dA = loA[x] > c ? (uint8_t)(loA[x] - c) : 0;
+                const uint8_t dB = loB[x] > c ? (uint8_t)(loB[x] - c) : 0;
+                const uint8_t br = bA < bB ? bA : bB;
+                const uint8_t dk = dA < dB ? dA : dB;
+                const uint8_t d = (uint8_t)((br > dk ? br : dk) & v);
+                D_r[x] = d;
+                sd += d;
+                if (v) nd++;
+                if (do_sa) {
+                    const uint8_t ad = c > wa_r[x] ? (uint8_t)(c - wa_r[x]) : (uint8_t)(wa_r[x] - c);
+                    sa += (uint8_t)(ad & v);
+                    if (v) na++;
+                }
+            }
+            p->SD[ci + j] += sd;
+            p->ND[ci + j] += nd;
+            if (do_sa) {
+                p->SA[ci + j] += sa;
+                p->NA[ci + j] += na;
+            }
+        }
+    }
+    free(rowbuf);
+    for (int k = 0; k < ch * cw; k++) if (p->ND[k] < 1) p->ND[k] = 1;
+    p->sigma_n = trueshot_motion_noise(p->SA, p->NA, ch * cw, cell, rs, p->noise_quantile, p->noise_min_fill,
+                                       p->abs_to_sigma);
+    if (trueshot_motion_threshold(p->SD, p->ND, p->SA, p->NA, ch, cw, p->sigma_n, p->t_min_dn, p->noise_k, p->cfar_gain,
+                                  p->texture_gain, p->abs_to_sigma, p->cfar_box, p->cfar_guard, p->thr, p->mD))
         return -1;
     trueshot_motion_compare(p->D, h, w, p->thr, cw, cell, p->binary);
     return 0;
