@@ -917,14 +917,20 @@ class _NativeMotion:
         np.copyto(self.mat, ma)
         np.copyto(self.mat_b, mb)
         kp.cur, kp.ref_a, kp.ref_b = slot.addr[0], A.addr[0], B.addr[0]
+        saved_wb = kp.wb
+        if not (float(getattr(vc, "slow_gain", 0.0) or 0.0) > 1.0):
+            kp.wb = None
         kp.ga, kp.oa = info_a["gq"]
         kp.gb, kp.ob = info_b["gq"]
         kp.env, kp.cell = 2, max(2, int(vc.cfar_cell_px))
         kp.t_min_dn, kp.noise_k = float(vc.t_min_dn), float(vc.noise_k)
         kp.cfar_gain = float(getattr(vc, "subpixel_cfar_gain", vc.cfar_gain))
         kp.texture_gain = float(getattr(vc, "subpixel_texture_gain", vc.texture_gain))
-        if K.kernel_2x2(self.kp_ref, self.mat.ctypes.data, self.mat_b.ctypes.data):
-            raise MemoryError("trueshot_motion_kernel_2x2")
+        try:
+            if K.kernel_2x2(self.kp_ref, self.mat.ctypes.data, self.mat_b.ctypes.data):
+                raise MemoryError("trueshot_motion_kernel_2x2")
+        finally:
+            kp.wb = saved_wb
         b = self.det._bufs
         return b.D, b.binary, b.thr, self.mD, kp.sigma_n
 

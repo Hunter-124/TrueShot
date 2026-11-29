@@ -2805,10 +2805,11 @@ static inline void mo_proj_clamp(const double *m, double x, double y, double *rx
 }
 
 static void mo_warp_2x2_row(const uint8_t *ref, const uint8_t *sv, int h, int w, int y, int block, const double *m,
-                            int64_t g, int64_t o, uint8_t *restrict wrow, uint8_t *restrict vrow,
+                            const uint8_t *lut, uint8_t *restrict wrow, uint8_t *restrict vrow,
                             uint8_t *restrict lorow, uint8_t *restrict hirow) {
     const int nb = (w + block - 1) / block;
     const double yd = (double)y;
+    const int wm1 = w - 1, hm1 = h - 1;
     for (int b = 0; b < nb; b++) {
         const int x0 = b * block, x1 = mo_imin(x0 + block, w), span = x1 - x0;
         double rx0, ry0;
@@ -2823,46 +2824,129 @@ static void mo_warp_2x2_row(const uint8_t *ref, const uint8_t *sv, int h, int w,
             du = (int32_t)floor((rx1 - rx0) * inv + 0.5);
             dv = (int32_t)floor((ry1 - ry0) * inv + 0.5);
         }
-        for (int x = x0; x < x1; x++) {
-            if (u >= 0 && v >= 0) {
+        const int32_t u_end = u + (span - 1) * du;
+        const int32_t v_end = v + (span - 1) * dv;
+        const int all_in = (u >= 0 && u_end >= 0 && v >= 0 && v_end >= 0
+                            && (u >> 16) < wm1 && (u_end >> 16) < wm1
+                            && (v >> 16) < hm1 && (v_end >> 16) < hm1);
+        if (all_in) {
+#if defined(__aarch64__)
+            if (span == 16 && du == 65536 && dv == 0) {
                 const int ix = u >> 16, iy = v >> 16;
-                if (ix < w - 1 && iy < h - 1) {
-                    const int fx = (u >> 8) & 255, fy = (v >> 8) & 255;
+                const size_t q0 = (size_t)iy * w + ix, q1 = q0 + w;
+                const uint8x16_t s00 = vld1q_u8(sv + q0), s10 = vld1q_u8(sv + q0 + 1);
+                const uint8x16_t s01 = vld1q_u8(sv + q1), s11 = vld1q_u8(sv + q1 + 1);
+                vst1q_u8(vrow + x0, vandq_u8(vandq_u8(s00, s10), vandq_u8(s01, s11)));
+                const uint8x16_t p00 = vld1q_u8(ref + q0), p10 = vld1q_u8(ref + q0 + 1);
+                const uint8x16_t p01 = vld1q_u8(ref + q1), p11 = vld1q_u8(ref + q1 + 1);
+                uint8_t lo_t[16], hi_t[16];
+                vst1q_u8(lo_t, vminq_u8(vminq_u8(p00, p10), vminq_u8(p01, p11)));
+                vst1q_u8(hi_t, vmaxq_u8(vmaxq_u8(p00, p10), vmaxq_u8(p01, p11)));
+                for (int k = 0; k < 16; k++) {
+                    lorow[x0 + k] = lut[lo_t[k]];
+                    hirow[x0 + k] = lut[hi_t[k]];
+                }
+                if (wrow) {
+                    const uint32_t fx = (uint32_t)((u >> 8) & 255), fy = (uint32_t)((v >> 8) & 255);
+                    const uint32_t omx = 256u - fx, omy = 256u - fy;
+                    const uint8_t *r0 = ref + q0, *r1 = ref + q1;
+                    for (int k = 0; k < 16; k++) {
+                        const uint32_t top = (uint32_t)r0[k] * omx + (uint32_t)r0[k + 1] * fx;
+                        const uint32_t bot = (uint32_t)r1[k] * omx + (uint32_t)r1[k + 1] * fx;
+                        wrow[x0 + k] = lut[(top * omy + bot * fy + 32768u) >> 16];
+                    }
+                }
+                continue;
+            }
+#endif
+            if (wrow) {
+                for (int x = x0; x < x1; x++) {
+                    const int ix = u >> 16, iy = v >> 16;
+                    const uint32_t fx = (uint32_t)((u >> 8) & 255), fy = (uint32_t)((v >> 8) & 255);
                     const size_t q0 = (size_t)iy * w + ix, q1 = q0 + w;
-                    const int p00 = ref[q0], p10 = ref[q0 + 1], p01 = ref[q1], p11 = ref[q1 + 1];
+                    const uint32_t p00 = ref[q0], p10 = ref[q0 + 1], p01 = ref[q1], p11 = ref[q1 + 1];
                     vrow[x] = (uint8_t)(sv[q0] & sv[q0 + 1] & sv[q1] & sv[q1 + 1]);
-                    int lo = p00 < p10 ? p00 : p10;
-                    const int lo2 = p01 < p11 ? p01 : p11;
+                    uint32_t lo = p00 < p10 ? p00 : p10, lo2 = p01 < p11 ? p01 : p11;
                     if (lo2 < lo) lo = lo2;
-                    int hi = p00 > p10 ? p00 : p10;
-                    const int hi2 = p01 > p11 ? p01 : p11;
+                    uint32_t hi = p00 > p10 ? p00 : p10, hi2 = p01 > p11 ? p01 : p11;
                     if (hi2 > hi) hi = hi2;
-                    const int top = p00 * (256 - fx) + p10 * fx;
-                    const int bot = p01 * (256 - fx) + p11 * fx;
-                    const int bil = (top * (256 - fy) + bot * fy + 32768) >> 16;
-                    wrow[x] = mo_gain_u8(bil, g, o);
-                    lorow[x] = mo_gain_u8(lo, g, o);
-                    hirow[x] = mo_gain_u8(hi, g, o);
-                } else {
-                    vrow[x] = 0; wrow[x] = 0; lorow[x] = 0; hirow[x] = 0;
+                    const uint32_t top = p00 * (256u - fx) + p10 * fx;
+                    const uint32_t bot = p01 * (256u - fx) + p11 * fx;
+                    wrow[x] = lut[(top * (256u - fy) + bot * fy + 32768u) >> 16];
+                    lorow[x] = lut[lo];
+                    hirow[x] = lut[hi];
+                    u += du;
+                    v += dv;
                 }
             } else {
-                vrow[x] = 0; wrow[x] = 0; lorow[x] = 0; hirow[x] = 0;
+                for (int x = x0; x < x1; x++) {
+                    const int ix = u >> 16, iy = v >> 16;
+                    const size_t q0 = (size_t)iy * w + ix, q1 = q0 + w;
+                    const uint32_t p00 = ref[q0], p10 = ref[q0 + 1], p01 = ref[q1], p11 = ref[q1 + 1];
+                    vrow[x] = (uint8_t)(sv[q0] & sv[q0 + 1] & sv[q1] & sv[q1 + 1]);
+                    uint32_t lo = p00 < p10 ? p00 : p10, lo2 = p01 < p11 ? p01 : p11;
+                    if (lo2 < lo) lo = lo2;
+                    uint32_t hi = p00 > p10 ? p00 : p10, hi2 = p01 > p11 ? p01 : p11;
+                    if (hi2 > hi) hi = hi2;
+                    lorow[x] = lut[lo];
+                    hirow[x] = lut[hi];
+                    u += du;
+                    v += dv;
+                }
             }
-            u += du;
-            v += dv;
+        } else {
+            for (int x = x0; x < x1; x++) {
+                if (u >= 0 && v >= 0) {
+                    const int ix = u >> 16, iy = v >> 16;
+                    if (ix < wm1 && iy < hm1) {
+                        const size_t q0 = (size_t)iy * w + ix, q1 = q0 + w;
+                        const uint32_t p00 = ref[q0], p10 = ref[q0 + 1], p01 = ref[q1], p11 = ref[q1 + 1];
+                        vrow[x] = (uint8_t)(sv[q0] & sv[q0 + 1] & sv[q1] & sv[q1 + 1]);
+                        uint32_t lo = p00 < p10 ? p00 : p10, lo2 = p01 < p11 ? p01 : p11;
+                        if (lo2 < lo) lo = lo2;
+                        uint32_t hi = p00 > p10 ? p00 : p10, hi2 = p01 > p11 ? p01 : p11;
+                        if (hi2 > hi) hi = hi2;
+                        if (wrow) {
+                            const uint32_t fx = (uint32_t)((u >> 8) & 255), fy = (uint32_t)((v >> 8) & 255);
+                            const uint32_t top = p00 * (256u - fx) + p10 * fx;
+                            const uint32_t bot = p01 * (256u - fx) + p11 * fx;
+                            wrow[x] = lut[(top * (256u - fy) + bot * fy + 32768u) >> 16];
+                        }
+                        lorow[x] = lut[lo];
+                        hirow[x] = lut[hi];
+                    } else {
+                        vrow[x] = 0; lorow[x] = 0; hirow[x] = 0;
+                        if (wrow) wrow[x] = 0;
+                    }
+                } else {
+                    vrow[x] = 0; lorow[x] = 0; hirow[x] = 0;
+                    if (wrow) wrow[x] = 0;
+                }
+                u += du;
+                v += dv;
+            }
         }
     }
 }
 
 /* Single-pass sub-pixel exact 2x2 unblurred envelope kernel: Q16 span warp + 2x2 min/max envelope + bilinear wa
- * + photometric gain + cell statistics + noise + CFAR + compare. Matches motion_kernel_2x2 bit for bit. */
+ * + photometric gain LUT + NEON cell statistics + noise + CFAR + compare. Matches motion_kernel_2x2 bit for bit.
+ * p->wb may be NULL when the caller does not need the warped B image (e.g. vision.slow_gain == 0). */
 TRUESHOT_API int trueshot_motion_kernel_2x2(trueshot_motion_kparams *p, const double *ma, const double *mb) {
     const int h = p->h, w = p->w, cell = p->cell, rs = p->row_step, block = p->block;
     const int ch = (h + cell - 1) / cell, cw = (w + cell - 1) / cell;
-    uint8_t *rowbuf = (uint8_t *)malloc(4 * (size_t)(w > 0 ? w : 1));
+    uint8_t lutA[256], lutB[256];
+    for (int i = 0; i < 256; i++) {
+        lutA[i] = mo_gain_u8(i, p->ga, p->oa);
+        lutB[i] = mo_gain_u8(i, p->gb, p->ob);
+    }
+    const size_t w_al = ((size_t)(w > 0 ? w : 1) + 15u) & ~(size_t)15u;
+    uint8_t *rowbuf = (uint8_t *)malloc(4 * w_al + 4 * w_al * sizeof(uint16_t));
     if (!rowbuf) return -1;
-    uint8_t *loA = rowbuf, *hiA = loA + w, *loB = hiA + w, *hiB = loB + w;
+    uint8_t *loA = rowbuf, *hiA = loA + w_al, *loB = hiA + w_al, *hiB = loB + w_al;
+    uint16_t *cD = (uint16_t *)(hiB + w_al), *cN = cD + w_al, *cS = cN + w_al, *cA = cS + w_al;
+    const int use_col = (cell <= 256 && rs >= 1);
+    if (use_col) memset(cD, 0, 4 * w_al * sizeof(uint16_t));
     memset(p->SD, 0, (size_t)ch * cw * sizeof(int64_t));
     memset(p->ND, 0, (size_t)ch * cw * sizeof(int64_t));
     memset(p->SA, 0, (size_t)ch * cw * sizeof(int64_t));
@@ -2870,18 +2954,43 @@ TRUESHOT_API int trueshot_motion_kernel_2x2(trueshot_motion_kparams *p, const do
     for (int y = 0; y < h; y++) {
         const size_t off = (size_t)y * w;
         uint8_t *restrict wa_r = p->wa + off, *restrict va_r = p->va + off;
-        uint8_t *restrict wb_r = p->wb + off, *restrict vb_r = p->vb + off;
+        uint8_t *restrict wb_r = p->wb ? p->wb + off : NULL, *restrict vb_r = p->vb + off;
         uint8_t *restrict D_r = p->D + off;
         const uint8_t *restrict cur_r = p->cur + off;
         const uint8_t *restrict mk_r = p->mask ? p->mask + off : NULL;
-        mo_warp_2x2_row(p->ref_a, p->src_valid, h, w, y, block, ma, p->ga, p->oa, wa_r, va_r, loA, hiA);
-        mo_warp_2x2_row(p->ref_b, p->src_valid, h, w, y, block, mb, p->gb, p->ob, wb_r, vb_r, loB, hiB);
-        const size_t ci = (size_t)(y / cell) * cw;
+        mo_warp_2x2_row(p->ref_a, p->src_valid, h, w, y, block, ma, lutA, wa_r, va_r, loA, hiA);
+        mo_warp_2x2_row(p->ref_b, p->src_valid, h, w, y, block, mb, lutB, wb_r, vb_r, loB, hiB);
         const int do_sa = (rs >= 1 && y % rs == 0);
-        for (int j = 0; j < cw; j++) {
-            const int x0 = j * cell, x1 = mo_imin(x0 + cell, w);
-            uint32_t sd = 0, nd = 0, sa = 0, na = 0;
-            for (int x = x0; x < x1; x++) {
+        if (use_col) {
+            int x = 0;
+#if defined(__aarch64__)
+            {
+                const uint8x16_t one = vdupq_n_u8(1);
+                for (; x + 16 <= w; x += 16) {
+                    const uint8x16_t q = vld1q_u8(cur_r + x);
+                    const uint8x16_t b1 = vqsubq_u8(q, vld1q_u8(hiA + x)), b2 = vqsubq_u8(q, vld1q_u8(hiB + x));
+                    const uint8x16_t d1 = vqsubq_u8(vld1q_u8(loA + x), q), d2 = vqsubq_u8(vld1q_u8(loB + x), q);
+                    const uint8x16_t r = vmaxq_u8(vminq_u8(b1, b2), vminq_u8(d1, d2));
+                    uint8x16_t v = vandq_u8(vld1q_u8(va_r + x), vld1q_u8(vb_r + x));
+                    if (mk_r) v = vandq_u8(v, vld1q_u8(mk_r + x));
+                    const uint8x16_t dv = vandq_u8(r, v);
+                    vst1q_u8(D_r + x, dv);
+                    const uint8x16_t nz = vandq_u8(vtstq_u8(v, v), one);
+                    vst1q_u16(cD + x, vaddw_u8(vld1q_u16(cD + x), vget_low_u8(dv)));
+                    vst1q_u16(cD + x + 8, vaddw_high_u8(vld1q_u16(cD + x + 8), dv));
+                    vst1q_u16(cN + x, vaddw_u8(vld1q_u16(cN + x), vget_low_u8(nz)));
+                    vst1q_u16(cN + x + 8, vaddw_high_u8(vld1q_u16(cN + x + 8), nz));
+                    if (do_sa) {
+                        const uint8x16_t ad = vandq_u8(vabdq_u8(q, vld1q_u8(wa_r + x)), v);
+                        vst1q_u16(cS + x, vaddw_u8(vld1q_u16(cS + x), vget_low_u8(ad)));
+                        vst1q_u16(cS + x + 8, vaddw_high_u8(vld1q_u16(cS + x + 8), ad));
+                        vst1q_u16(cA + x, vaddw_u8(vld1q_u16(cA + x), vget_low_u8(nz)));
+                        vst1q_u16(cA + x + 8, vaddw_high_u8(vld1q_u16(cA + x + 8), nz));
+                    }
+                }
+            }
+#endif
+            for (; x < w; x++) {
                 const uint8_t c = cur_r[x];
                 const uint8_t v = (uint8_t)(va_r[x] & vb_r[x] & (mk_r ? mk_r[x] : 0xFF));
                 const uint8_t bA = c > hiA[x] ? (uint8_t)(c - hiA[x]) : 0;
@@ -2892,19 +3001,54 @@ TRUESHOT_API int trueshot_motion_kernel_2x2(trueshot_motion_kparams *p, const do
                 const uint8_t dk = dA < dB ? dA : dB;
                 const uint8_t d = (uint8_t)((br > dk ? br : dk) & v);
                 D_r[x] = d;
-                sd += d;
-                if (v) nd++;
+                cD[x] = (uint16_t)(cD[x] + d);
+                cN[x] = (uint16_t)(cN[x] + (v != 0));
                 if (do_sa) {
                     const uint8_t ad = c > wa_r[x] ? (uint8_t)(c - wa_r[x]) : (uint8_t)(wa_r[x] - c);
-                    sa += (uint8_t)(ad & v);
-                    if (v) na++;
+                    cS[x] = (uint16_t)(cS[x] + (uint8_t)(ad & v));
+                    cA[x] = (uint16_t)(cA[x] + (v != 0));
                 }
             }
-            p->SD[ci + j] += sd;
-            p->ND[ci + j] += nd;
-            if (do_sa) {
-                p->SA[ci + j] += sa;
-                p->NA[ci + j] += na;
+            if (y % cell == cell - 1 || y == h - 1) {
+                const size_t ci = (size_t)(y / cell) * cw;
+                for (int j = 0; j < cw; j++) {
+                    const int j0 = j * cell, j1 = mo_imin(j0 + cell, w);
+                    uint32_t sd = 0, nd = 0, sa = 0, na = 0;
+                    for (int xi = j0; xi < j1; xi++) { sd += cD[xi]; nd += cN[xi]; sa += cS[xi]; na += cA[xi]; }
+                    p->SD[ci + j] = sd; p->ND[ci + j] = nd; p->SA[ci + j] = sa; p->NA[ci + j] = na;
+                }
+                memset(cD, 0, 4 * w_al * sizeof(uint16_t));
+            }
+        } else {
+            const size_t ci = (size_t)(y / cell) * cw;
+            for (int j = 0; j < cw; j++) {
+                const int j0 = j * cell, j1 = mo_imin(j0 + cell, w);
+                uint32_t sd = 0, nd = 0, sa = 0, na = 0;
+                for (int x = j0; x < j1; x++) {
+                    const uint8_t c = cur_r[x];
+                    const uint8_t v = (uint8_t)(va_r[x] & vb_r[x] & (mk_r ? mk_r[x] : 0xFF));
+                    const uint8_t bA = c > hiA[x] ? (uint8_t)(c - hiA[x]) : 0;
+                    const uint8_t bB = c > hiB[x] ? (uint8_t)(c - hiB[x]) : 0;
+                    const uint8_t dA = loA[x] > c ? (uint8_t)(loA[x] - c) : 0;
+                    const uint8_t dB = loB[x] > c ? (uint8_t)(loB[x] - c) : 0;
+                    const uint8_t br = bA < bB ? bA : bB;
+                    const uint8_t dk = dA < dB ? dA : dB;
+                    const uint8_t d = (uint8_t)((br > dk ? br : dk) & v);
+                    D_r[x] = d;
+                    sd += d;
+                    if (v) nd++;
+                    if (do_sa) {
+                        const uint8_t ad = c > wa_r[x] ? (uint8_t)(c - wa_r[x]) : (uint8_t)(wa_r[x] - c);
+                        sa += (uint8_t)(ad & v);
+                        if (v) na++;
+                    }
+                }
+                p->SD[ci + j] += sd;
+                p->ND[ci + j] += nd;
+                if (do_sa) {
+                    p->SA[ci + j] += sa;
+                    p->NA[ci + j] += na;
+                }
             }
         }
     }
