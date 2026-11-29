@@ -1,4 +1,4 @@
-"""Registration of the motion detector (tbot/vision/motion.py): what it may and may not conclude from a scene.
+"""Registration of the motion detector (trueshot/vision/motion.py): what it may and may not conclude from a scene.
 
 - a scene that is one straight edge (a horizon) fixes the shift across the edge only: nothing is applied along it,
   and the frame does not count as registered;
@@ -16,8 +16,8 @@ import numpy as np
 import pytest
 
 import test_motion_detector as T
-from tbot.vision import motion as M
-from tbot.vision.motion import MotionDetector
+from trueshot.vision import motion as M
+from trueshot.vision.motion import MotionDetector
 
 
 @pytest.fixture(scope="module")

@@ -6,7 +6,7 @@ fires the gun — the **gun stays unloaded** for all of it, including the actuat
 
 | # | Step | Writes | Needs the gun? |
 |---|---|---|---|
-| 0 | Hardware bring-up (`tbot hwcheck`, `tbot jog servo`) | `config/local.toml` (servo pulses) | trigger set fitted (unloaded) |
+| 0 | Hardware bring-up (`trueshot hwcheck`, `trueshot jog servo`) | `config/local.toml` (servo pulses) | trigger set fitted (unloaded) |
 | 1 | Focus + exposure check | — | camera only |
 | 2 | Intrinsics | `calib/intrinsics.json` | camera only |
 | 3 | Detector + mask | `calib/detector.json`, `calib/mask.png` | pod on the gun |
@@ -21,19 +21,19 @@ chain is disturbed, step 6 if the actuator or the frame rate changes.
 
 ---
 
-## 0. Hardware bring-up — `tbot hwcheck`, `tbot jog`
+## 0. Hardware bring-up — `trueshot hwcheck`, `trueshot jog`
 
 **Purpose.** Prove every device answers before calibrating anything, and set the MG996R servo's end positions.
 The servo uses its own 7.0 V XL4015 supply and a common ground with the Pi. The BCM17 interlock is software
 only; no hardware supply cut is installed. Open the battery lever connector to make the actuator safe.
-Before connecting hardware, run `tbot doctor` for offline configuration, layout and calibration checks; fix
+Before connecting hardware, run `trueshot doctor` for offline configuration, layout and calibration checks; fix
 FAILs and review WARNs. See [PREFLIGHT.md](PREFLIGHT.md) for the complete pre-assembly workflow.
 
 ```bash
-tbot hwcheck                       # boot overlays, camera fps, IMU, GPIO, PWM/H-bridge, power, temperature, calib status
-tbot hwcheck --interactive         # also asks you to press and release the arming button
-tbot jog servo                     # MG996R: <us>, +/-, lo, hi, rest, fire, test, save, q  (moves only while the button is held)
-tbot jog pq12                      # fallback only: e <ms>, r <ms>, home, test, swap, save, q
+trueshot hwcheck                       # boot overlays, camera fps, IMU, GPIO, PWM/H-bridge, power, temperature, calib status
+trueshot hwcheck --interactive         # also asks you to press and release the arming button
+trueshot jog servo                     # MG996R: <us>, +/-, lo, hi, rest, fire, test, save, q  (moves only while the button is held)
+trueshot jog pq12                      # fallback only: e <ms>, r <ms>, home, test, swap, save, q
 ```
 
 **Pass.** `hwcheck` shows no FAIL (camera at >= 90 % of `camera.fps`, IMU at >= 90 % of `imu.sample_rate_hz`,
@@ -64,16 +64,16 @@ inflated blur wrecks size-based ranging.
 Daylight.
 
 ```bash
-tbot focus                            # headless over SSH: live sharpness, % of peak, saturation, fps, exposure/gain
-tbot focus --stream                   # same, with the score overlaid on http://<pi>:8080 from the laptop
-tbot run --stream                     # the full pipeline view
-tbot record --seconds 10 --out sessions/focus-check   # keep a frame set to pixel-peep later
+trueshot focus                            # headless over SSH: live sharpness, % of peak, saturation, fps, exposure/gain
+trueshot focus --stream                   # same, with the score overlaid on http://<pi>:8080 from the laptop
+trueshot run --stream                     # the full pipeline view
+trueshot record --seconds 10 --out sessions/focus-check   # keep a frame set to pixel-peep later
 ```
 
 **Do.** Loosen the M12 lens ring, focus at infinity (the distant detail, not the barrel — the barrel is supposed to
-be soft, and `tbot focus` excludes the barrel mask), turn the ring slowly through the peak until `sharp` reads
+be soft, and `trueshot focus` excludes the barrel mask), turn the ring slowly through the peak until `sharp` reads
 ~100 % of `peak` again, and lock the ring. All four quadrant scores should rise and fall together; one corner
-peaking at a different ring position means a tilted lens or board. `tbot focus` also prints the saturated-pixel
+peaking at a different ring position means a tilted lens or board. `trueshot focus` also prints the saturated-pixel
 percentage, mean/median DN, frame rate and the `exposure_us`/gain from the frame metadata; `--roi 0.3` narrows
 the central window, `--json` prints a final summary. The score is relative (mean squared gradient, DN²): compare it
 only within one session and scene.
@@ -82,15 +82,15 @@ only within one session and scene.
 docs/OPTICS.md §6): the bright end of the scene is held at `camera.ae_target_dn`, from woods at dusk to an open
 field at noon. There is nothing to set per site or per day. What to look at instead:
 
-- `tbot run` prints the exposure it chose on every status line (`exp 38us x1.0`). `!BRIGHT` or `!DARK` after it,
+- `trueshot run` prints the exposure it chose on every status line (`exp 38us x1.0`). `!BRIGHT` or `!DARK` after it,
   and an `exposure:` warning in the log, mean the scene is outside what the camera can do: `!BRIGHT` = the sky
   clips even at the shortest exposure (fit an ND filter; it says by how many stops), `!DARK` = still dark at the
   longest exposure and full gain.
-- `tbot hwcheck --only camera` reports the same verdict.
-- `tbot focus` deliberately lets the exposure run long (20 ms, gain ≤ 4): nothing moves while focusing.
+- `trueshot hwcheck --only camera` reports the same verdict.
+- `trueshot focus` deliberately lets the exposure run long (20 ms, gain ≤ 4): nothing moves while focusing.
 
 A fixed exposure is still available for bench work that needs one (`--set camera.auto_exposure=false
---set camera.exposure_us=... --set camera.analogue_gain=...`); `tbot hitl` does this by itself.
+--set camera.exposure_us=... --set camera.analogue_gain=...`); `trueshot hitl` does this by itself.
 
 **Pass criteria.**
 - Distant edges are crisp; the barrel at the top of the frame is the only soft thing.
@@ -99,7 +99,7 @@ A fixed exposure is still available for bench work that needs one (`--set camera
 
 ---
 
-## 2. Intrinsics — `tbot board`, `tbot calib-intrinsics`
+## 2. Intrinsics — `trueshot board`, `trueshot calib-intrinsics`
 
 **Purpose.** Replace the nominal prior (`fx = 466.7 px` at 640 × 400, equidistant, D = 0) with the real focal
 length and distortion. Every pixel → ray conversion, the barrel mask, size-based ranging and the boresight depend
@@ -110,13 +110,13 @@ the fit). Even, indirect light; no glare. Hold the board at 0.5–2 m and cover 
 corners, at several tilts.
 
 ```bash
-tbot board --cols 9 --rows 6 --square-mm 25 --dpi 300        # -> calib/board_9x6_25mm.png, print at 100 % scale
+trueshot board --cols 9 --rows 6 --square-mm 25 --dpi 300        # -> calib/board_9x6_25mm.png, print at 100 % scale
 # measure a printed square with calipers; use the measured size below
 
-tbot calib-intrinsics --views 25 --square-mm 25.0            # live, auto-accepts diverse sharp views
-tbot calib-intrinsics --views 25 --gui                       # same, with the live coverage window (needs a display)
-tbot calib-intrinsics --session sessions/board-sweep --every 5   # offline, from a recording
-tbot calib-intrinsics --from-dir calib/views                 # offline, from saved stills
+trueshot calib-intrinsics --views 25 --square-mm 25.0            # live, auto-accepts diverse sharp views
+trueshot calib-intrinsics --views 25 --gui                       # same, with the live coverage window (needs a display)
+trueshot calib-intrinsics --session sessions/board-sweep --every 5   # offline, from a recording
+trueshot calib-intrinsics --from-dir calib/views                 # offline, from saved stills
 ```
 
 **ChArUco board (the rig's: 7 x 10 squares, 25 mm squares, 18 mm markers, DICT_4X4_50).** Give the
@@ -129,7 +129,7 @@ Keep the board at ~0.3–0.6 m: closer than that it is out of focus (the lens is
 further away the 18 mm markers get too few pixels to decode at 640 x 400.
 
 ```bash
-tbot calib-intrinsics --config config/local.toml --charuco 7x10 --square-mm 25 --marker-mm 18 --views 30 --stream
+trueshot calib-intrinsics --config config/local.toml --charuco 7x10 --square-mm 25 --marker-mm 18 --views 30 --stream
 ```
 
 Useful flags: `--model fisheye|pinhole` (default `optics.model` = fisheye), `--cols/--rows`, `--sharp-min`
@@ -152,7 +152,7 @@ next to it unless `--no-save-views`.
 
 ---
 
-## 3. Detector and mask — `tbot record`, `tbot calib-detector`
+## 3. Detector and mask — `trueshot record`, `trueshot calib-detector`
 
 **Purpose.** Set the contrast threshold, polarity and size limits to the real sky, and remove the barrel and
 everything else that never moves from the search area. This is the step that decides whether a clay is seen at all.
@@ -163,17 +163,17 @@ and swing through the arcs you actually shoot; have someone throw clays.
 ### 3a. Record a swing session
 
 ```bash
-tbot record --seconds 60 --out sessions/swing-01
+trueshot record --seconds 60 --out sessions/swing-01
 ```
 
 Record *while swinging*: the static-pixel mask needs the background to move. Copy the session to the laptop for
-tuning (`rsync -a pi@tbot.local:~/TBOT/software/sessions/swing-01 sessions/`).
+tuning (`rsync -a pi@trueshot.local:~/TrueShot/software/sessions/swing-01 sessions/`).
 
 ### 3b. Barrel / static mask
 
 ```bash
-tbot calib-detector --auto-mask sessions/swing-01
-tbot calib-detector --auto-mask sessions/swing-01 --static-std 3.0 --min-area 200 --dilate 4
+trueshot calib-detector --auto-mask sessions/swing-01
+trueshot calib-detector --auto-mask sessions/swing-01 --static-std 3.0 --min-area 200 --dilate 4
 ```
 
 Pixels whose temporal standard deviation stays below `--static-std` DN over the recording, in regions of at least
@@ -187,10 +187,10 @@ eat into the sky where clays fly. If it masks half the frame, the recording had 
 ### 3c. Tune the thresholds
 
 ```bash
-tbot calib-detector --session sessions/swing-01 --gui        # trackbar tuner (needs a display: laptop or Pi+HDMI)
-tbot calib-detector --session sessions/swing-01 --report --frames 0   # headless stats over the whole session
-tbot calib-detector --report --frames 500                    # headless, live source on the Pi
-tbot calib-detector --session sessions/swing-01 --report --no-mask    # how much the mask is doing for you
+trueshot calib-detector --session sessions/swing-01 --gui        # trackbar tuner (needs a display: laptop or Pi+HDMI)
+trueshot calib-detector --session sessions/swing-01 --report --frames 0   # headless stats over the whole session
+trueshot calib-detector --report --frames 500                    # headless, live source on the Pi
+trueshot calib-detector --session sessions/swing-01 --report --no-mask    # how much the mask is doing for you
 ```
 
 The tuner shows the contrast image, the binary image and the detections, and writes the fields you change.
@@ -206,7 +206,7 @@ at load time.
 - `polarity` matches reality (`dark` for an unfiltered mono sensor against a bright sky, `bright` behind an orange
   long-pass filter, `both` if you are unsure).
 - `k_sigma`/`min_contrast` leave margin: lower `k_sigma` until false positives appear, then back off one step.
-- Per-frame detector time from `--report` leaves room in the frame period (cross-check with `tbot bench`, step 6).
+- Per-frame detector time from `--report` leaves room in the frame period (cross-check with `trueshot bench`, step 6).
 
 ### 3d. Point-spread function (size-based ranging)
 
@@ -217,7 +217,7 @@ inference, and at 30–40 m a 0.2 px error there is a ~15 % range error (docs/OP
 or laser rangefinder, against the sky, in focus, stationary.
 
 ```bash
-tbot calib-detector --psf --range-m 25 --diameter-mm 108 --frames 200
+trueshot calib-detector --psf --range-m 25 --diameter-mm 108 --frames 200
 ```
 
 **Writes.** `psf_px` into `calib/detector.json` (other tuned fields are preserved).
@@ -228,7 +228,7 @@ actually resolved. Re-run at a second range and check the two agree within ~0.2 
 
 ---
 
-## 4. IMU — `tbot calib-imu`
+## 4. IMU — `trueshot calib-imu`
 
 **Purpose.** The IMU gives the world attitude `R_wg(t)` and the swing rate `ω` used to extrapolate the bore over
 the actuator delay. Bias → drift; wrong axes → the track flies the wrong way; wrong time offset → a lead error
@@ -239,8 +239,8 @@ proportional to the swing rate.
 ### 4a. Bias
 
 ```bash
-tbot calib-imu bias --seconds 10            # gun completely still, resting on something solid
-tbot calib-imu bias --seconds 10 --no-write # measure only
+trueshot calib-imu bias --seconds 10            # gun completely still, resting on something solid
+trueshot calib-imu bias --seconds 10 --no-write # measure only
 ```
 
 **Writes.** `gyro_bias_rad_s`, `accel_bias_m_s2`, `accel_scale`, `temp_c` in `calib/imu.json`.
@@ -252,8 +252,8 @@ within ~2 % of 9.81 m/s².
 ### 4b. Axis map
 
 ```bash
-tbot calib-imu axes --seconds 2             # check only, prints the fitted matrix against R_gun_imu
-tbot calib-imu axes --seconds 2 --write     # store it — only once the fit matches the CAD map
+trueshot calib-imu axes --seconds 2             # check only, prints the fitted matrix against R_gun_imu
+trueshot calib-imu axes --seconds 2 --write     # store it — only once the fit matches the CAD map
 ```
 
 Follow the prompts (muzzle up / roll left / swing left). The CAD axis map from layout.md is
@@ -267,9 +267,9 @@ differently than the CAD says — fix the mount or `--write` the fit, then note 
 ### 4c. Camera–IMU time offset
 
 ```bash
-tbot record --seconds 30 --out sessions/sync-01     # swing the gun steadily left-right, clays optional
-tbot calib-imu sync --session sessions/sync-01
-tbot calib-imu sync --session sessions/sync-01 --step 2 --max-lag-ms 150 --lag-step-ms 1 --min-score 0.5
+trueshot record --seconds 30 --out sessions/sync-01     # swing the gun steadily left-right, clays optional
+trueshot calib-imu sync --session sessions/sync-01
+trueshot calib-imu sync --session sessions/sync-01 --step 2 --max-lag-ms 150 --lag-step-ms 1 --min-score 0.5
 ```
 
 Image rotation rate (optical flow through the camera model) is cross-correlated against the gyro rate.
@@ -283,7 +283,7 @@ harder, longer, with texture in the frame.
 
 ---
 
-## 5. Boresight — `tbot calib-boresight`
+## 5. Boresight — `trueshot calib-boresight`
 
 **Purpose.** Where the bore points in the image. This is the single calibration that decides whether the shot goes
 where the solver thinks it goes. It solves the *rotation* error of the camera mount (`cam_rpy_deg`); the
@@ -297,8 +297,8 @@ translation (camera 54 mm below the bore, ~279 mm behind the muzzle) comes from 
 **With a bore laser, let the tool find the dot** (headless; step by step in [RANGE_DAY.md](RANGE_DAY.md)):
 
 ```bash
-tbot calib-boresight --laser --laser-turns 4 --range-m 15          # turn the laser in the bore when asked
-tbot calib-boresight --laser --laser-turns 4 --range-m 8 --check   # second distance: reports the error, writes nothing
+trueshot calib-boresight --laser --laser-turns 4 --range-m 15          # turn the laser in the bore when asked
+trueshot calib-boresight --laser --laser-turns 4 --range-m 8 --check   # second distance: reports the error, writes nothing
 ```
 
 `--laser-bg` takes a beam-blocked background first (lit rooms, reflections). Every solve keeps the previous
@@ -308,18 +308,18 @@ Otherwise capture a frame and read off the pixel the bore target lands on (the s
 `http://<pi>:8080/snapshot.jpg` is the easy way), or click it:
 
 ```bash
-tbot calib-boresight --range-m 25 --pixel 318.5,214.0
-tbot calib-boresight --range-m 25 --gui                       # click the point in a live frame (needs a display)
-tbot calib-boresight --range-m 25 --gui --image snap.png      # click it on a saved still
+trueshot calib-boresight --range-m 25 --pixel 318.5,214.0
+trueshot calib-boresight --range-m 25 --gui                       # click the point in a live frame (needs a display)
+trueshot calib-boresight --range-m 25 --gui --image snap.png      # click it on a saved still
 ```
 
 Roll (rotation about the bore) is not observable from one point. Add a plumb line — hang a weighted string behind
 the target — and give a second pixel on it:
 
 ```bash
-tbot calib-boresight --range-m 25 --pixel 318.5,214.0 --pixel2 318.0,120.0
-tbot calib-boresight --range-m 25 --gui --plumb               # click both
-tbot calib-boresight --range-m 25 --pixel 318.5,214.0 --roll-deg 0.0   # or fix it explicitly
+trueshot calib-boresight --range-m 25 --pixel 318.5,214.0 --pixel2 318.0,120.0
+trueshot calib-boresight --range-m 25 --gui --plumb               # click both
+trueshot calib-boresight --range-m 25 --pixel 318.5,214.0 --roll-deg 0.0   # or fix it explicitly
 ```
 
 **No target? Use the barrel.** The barrel is in the top of the frame, and its two silhouette edges are generators of
@@ -329,7 +329,7 @@ still with the gun pointed at something plain and lit, then:
 
 ```bash
 rpicam-still -n -t 1500 --width 1280 --height 800 --shutter 20000 --gain 4 -e png -o barrel.png
-tbot calib-boresight --barrel barrel.png --barrel-debug barrel_fit.png
+trueshot calib-boresight --barrel barrel.png --barrel-debug barrel_fit.png
 ```
 
 It solves pitch and yaw (roll stays as before). The fit is only as good as the lens model at the top of the frame:
@@ -343,7 +343,7 @@ disagreed by ~1 deg in pitch for exactly that reason; yaw agreed within 0.1 deg.
 - The correction is small: a few degrees. The tool refuses anything over 15° without `--force` — a large value
   means the pixel, the range or the mount numbers are wrong, not that the camera is crooked.
 - Repeat at a different range and the solved `rpy_deg` should agree within a few tenths of a degree.
-- Sanity check in the overlay: `tbot run --stream` draws the bore marker; aimed at the same target it must sit on
+- Sanity check in the overlay: `trueshot run --stream` draws the bore marker; aimed at the same target it must sit on
   it.
 
 ### 5b. Patterning correction (after shooting paper)
@@ -352,7 +352,7 @@ Shoot a patterning board at a known range with the load you use, measure the pat
 point of aim, and feed it back as the mean shot direction:
 
 ```bash
-tbot calib-boresight --poi-offset-cm 0,5@22.9      # pattern centre 5 cm HIGH at 22.9 m (+dy gun-left, +dz up)
+trueshot calib-boresight --poi-offset-cm 0,5@22.9      # pattern centre 5 cm HIGH at 22.9 m (+dy gun-left, +dz up)
 ```
 
 **Writes.** `poi_offset_rad` (`[yaw, pitch]`) into the same file; `MountModel.bore_dir_g` uses it. This can be
@@ -363,11 +363,11 @@ for the example. A shotgun pattern centre is a statistic — use several pattern
 
 ---
 
-## 6. Latency — `tbot latency-camera`, `tbot latency-actuator`, `tbot bench`, `tbot latency-report`
+## 6. Latency — `trueshot latency-camera`, `trueshot latency-actuator`, `trueshot bench`, `trueshot latency-report`
 
 **Purpose.** The solver fires at `now + fire_delay`, so the whole photon → shot chain has to be measured, not
 guessed. The defaults in `[latency]` are marked `[INFERENCE]` for a reason.
-Run `tbot sensitivity` to compare latency, range and PWM jitter against the pattern and inspect the isolated
+Run `trueshot sensitivity` to compare latency, range and PWM jitter against the pattern and inspect the isolated
 tolerance table and measurement ranking. Its assumptions are synthetic, not a substitute for these measurements.
 
 ### 6a. Camera: exposure → userspace, and the timestamp offset
@@ -376,9 +376,9 @@ tolerance table and measurement ranking. Its assumptions are synthetic, not a su
 positioned in the camera's field of view, bright enough to show clearly but not to saturate half the frame.
 
 ```bash
-tbot latency-camera --trials 100
-tbot latency-camera --trials 100 --set camera.exposure_us=4000   # for the timestamp-offset part (see below)
-tbot latency-camera --sim                                        # self-test, no hardware
+trueshot latency-camera --trials 100
+trueshot latency-camera --trials 100 --set camera.exposure_us=4000   # for the timestamp-offset part (see below)
+trueshot latency-camera --sim                                        # self-test, no hardware
 ```
 
 Options: `--roi X,Y,W,H` (skip the LED search), `--pin`, `--toggles`, `--min-wait-ms/--max-wait-ms`, `--seed`,
@@ -410,10 +410,10 @@ frame-drop count it prints).
   make the actuator safe. The PQ12 fallback instead needs 12 V through an H-bridge.
 
 ```bash
-tbot latency-actuator --type servo --trials 20
-tbot latency-actuator --type servo --trials 20 --notes "MG996R, 6 V BEC, lever arm 12.5 mm"
-tbot latency-actuator --type pq12 --trials 20 --timeout-s 3.0   # fallback only
-tbot latency-actuator --sim                                    # self-test with simulated GPIO/actuator
+trueshot latency-actuator --type servo --trials 20
+trueshot latency-actuator --type servo --trials 20 --notes "MG996R, 6 V BEC, lever arm 12.5 mm"
+trueshot latency-actuator --type pq12 --trials 20 --timeout-s 3.0   # fallback only
+trueshot latency-actuator --sim                                    # self-test with simulated GPIO/actuator
 ```
 
 The tool prints the wiring procedure before it starts and inserts a random pause between trials so the operator
@@ -430,8 +430,8 @@ wrong (`actuator.servo.rest_us`/`fire_us` may be swapped — confirm on the benc
 ### 6c. Processing time
 
 ```bash
-tbot bench --frames 300
-tbot bench --frames 300 --threads 2 --scenario skeet_crossing --json
+trueshot bench --frames 300
+trueshot bench --frames 300 --threads 2 --scenario skeet_crossing --json
 ```
 
 **Writes.** `calib/bench.json` (per-stage mean/p50/p95, verdict against the frame period).
@@ -443,8 +443,8 @@ tbot bench --frames 300 --threads 2 --scenario skeet_crossing --json
 ### 6d. The latency budget
 
 ```bash
-tbot latency-report
-tbot latency-report --range-m 20 --speed-mps 20 --json
+trueshot latency-report
+trueshot latency-report --range-m 20 --speed-mps 20 --json
 ```
 
 It prints every component (measured vs config default, with its source), the shot time of flight to the reference
@@ -477,8 +477,8 @@ right moments — before `fire.live` is ever set.
 the pipeline logs decisions and never drives the actuator.
 
 ```bash
-tbot run --stream --record armed
-tbot run --stream --record armed --log-jsonl sessions/dryrun-01.jsonl
+trueshot run --stream --record armed
+trueshot run --stream --record armed --log-jsonl sessions/dryrun-01.jsonl
 ```
 
 `--record armed` dumps a session around each arming press (`record.preroll_s = 2`, `postroll_s = 1`) to
@@ -488,7 +488,7 @@ the arming button as you would to shoot, swing and track the clay, release.
 **Review.** Replay each session on the laptop and step through the decisions:
 
 ```bash
-tbot run --source replay:sessions/20261026-141230-armed --stream
+trueshot run --source replay:sessions/20261026-141230-armed --stream
 ```
 
 **Pass criteria.**
@@ -501,13 +501,13 @@ tbot run --source replay:sessions/20261026-141230-armed --stream
 **Regression check.** After any change to the detector, tracker, solver or calibration:
 
 ```bash
-tbot sim                          # all scenarios, 1 seed
-tbot sim --seeds 5 --out sim.json # the number to compare against last time
-tbot sim --not-armed              # interlock check: must produce zero shots
+trueshot sim                          # all scenarios, 1 seed
+trueshot sim --seeds 5 --out sim.json # the number to compare against last time
+trueshot sim --not-armed              # interlock check: must produce zero shots
 python3 -m pytest                 # the unit suite
 ```
 
-Only after all of this does `tbot run --live` make sense — on a range, with the muzzle downrange, your hand on
+Only after all of this does `trueshot run --live` make sense — on a range, with the muzzle downrange, your hand on
 the gun and your finger on the arming button. The interlock is software only; no hardware cut is installed.
 Open the battery lever connector to make the actuator safe. An additional series hardware cut is recommended
 but not installed (README, safety model).

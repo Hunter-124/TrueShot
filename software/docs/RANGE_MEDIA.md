@@ -1,7 +1,7 @@
 # Range media: press table, highlight reels, GIFs, phone sync
 
 `scripts/range_media.py` turns a folder of recorded presses (see [PRESS_CLIPS.md](PRESS_CLIPS.md)) into review
-and promo media. It needs numpy, OpenCV and ffmpeg/ffprobe, and does not import `tbot`. OpenCV decodes the phone
+and promo media. It needs numpy, OpenCV and ffmpeg/ffprobe, and does not import `trueshot`. OpenCV decodes the phone
 video because Fedora's ffmpeg has no HEVC decoder. The pip OpenCV wheel has one.
 
 ```bash
@@ -11,13 +11,13 @@ V=pi-pulls/range-2026-11-19-pm/videos
 
 # 1. annotated clips (frame n of a clip = row n of frames.csv); on a laptop without a hardware H.264 encoder
 #    OpenCV falls back to MPEG-4, which works but is large
-for d in $S/*-press*; do n=$(basename $d); tbot clip $d --scale 2 --out $V/annotated/${n#*-}.mp4; done
+for d in $S/*-press*; do n=$(basename $d); trueshot clip $d --scale 2 --out $V/annotated/${n#*-}.mp4; done
 
 # 2. who fired, whether the gun went off (IMU recoil), boots, as a markdown table
 python scripts/range_media.py table $S
 
 # 3. highlight reel: every press that fired, real time then 4x slow (--recoil-only: only shots that went off)
-python scripts/range_media.py reel $S --clips $V/annotated --out $V/highlight_reel.mp4 --title "TBOT|range day"
+python scripts/range_media.py reel $S --clips $V/annotated --out $V/highlight_reel.mp4 --title "TrueShot|range day"
 
 # 4. a README GIF of one press around the shot (exits 2 if it is over --max-mb, default 8)
 python scripts/range_media.py gif $S/20261119-160243-press --clips $V/annotated --out shot.gif --pre 1.2 --post 0.35

@@ -6,7 +6,7 @@ Units mm unless stated. Rig frame: origin on the turntable axis at the top face 
 
 ## 1. Purpose
 
-TBOT's tracker extrapolates the bore from IMU attitude and swing rate over the actuator delay
+TrueShot's tracker extrapolates the bore from IMU attitude and swing rate over the actuator delay
 (`software/docs/CALIBRATION.md` step 4 and step 6). A wrong gyro scale, a wrong axis map or a wrong time offset
 becomes a lead error proportional to swing rate, and the IMU is the one sensor that is never cross-checked on the
 range. CalRig is a motorised yaw table that swings the **whole unloaded gun** (pod fitted) through angles and rates
@@ -16,7 +16,7 @@ It exists to answer four questions:
 
 1. **Is the IMU right?** Gyro bias, gyro scale factor (deg of IMU vs deg of table), axis map and sign, and the
    gravity vector / accelerometer scale.
-2. **Is the attitude estimate right?** Command a known angle, compare the filtered yaw the TBOT software reports
+2. **Is the attitude estimate right?** Command a known angle, compare the filtered yaw the TrueShot software reports
    against the table angle. Drift over a long hold and after a fast swing.
 3. **How late is it?** IMU-to-truth time offset, and the table's own command-to-motion delay, so the camera-IMU
    offset in `calib/imu.json` (`time_offset_ns`) has an independent check rather than only the optical-flow estimate.
@@ -86,7 +86,7 @@ None of this is part of the mechanical task. It is listed so the mechanical desi
    - gyro scale per axis from a known angle (table angle vs integrated gyro);
    - axis map from the 4 lie positions (F10), compared with `R_gun_imu` in `design/layout.md`;
    - IMU-to-encoder time offset from a sinusoidal sweep (cross-correlation), cross-checked with the home-flag edge
-     times, and compared with the optical-flow offset from `tbot calib-imu sync`;
+     times, and compared with the optical-flow offset from `trueshot calib-imu sync`;
    - command-to-motion delay of the table itself (step command edge to first encoder change);
    - fused yaw error versus encoder over constant-rate and sinusoidal runs, and drift over a hold;
    - backlash and gear-ratio check: encoder degrees per commanded degree, both directions.
@@ -257,7 +257,7 @@ CAD: `cad/parts/calrig_B/motor_mount_arch.step+`, `cad/parts/calrig_B/yaw_arm.st
 `cad/refs/actuators/stepper_nema17_bare.step+` is no longer used. Frame: origin on the shaft axis at the motor face, +Z up,
 motor body Z -37.15..0, bench plane Z -40.
 Software: `software/firmware/calrig_uno/` (Arduino Uno + CNC Shield V3), host and analysis in
-`software/tbot/calrig/`, CLI `tbot calrig`, operator guide `software/docs/CALRIG.md`, interface contract
+`software/trueshot/calrig/`, CLI `trueshot calrig`, operator guide `software/docs/CALRIG.md`, interface contract
 `software/docs/CALRIG_PROTOCOL.md`.
 
 ### 7.1 Why rev B2 (problems found in the first B layout)

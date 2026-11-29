@@ -13,23 +13,23 @@ on the laptop run a shared (NAT + DHCP) connection, so the Pi also gets internet
 
 ```bash
 nmcli device status                                    # find the laptop's wired interface, e.g. enp0s31f6
-nmcli connection add type ethernet ifname enp0s31f6 con-name tbot-link ipv4.method shared
-nmcli connection up tbot-link
+nmcli connection add type ethernet ifname enp0s31f6 con-name trueshot-link ipv4.method shared
+nmcli connection up trueshot-link
 ```
 
 The laptop becomes `10.42.0.1` and hands the Pi an address in `10.42.0.0/24`. Find it:
 
 ```bash
-nmcli connection show tbot-link | grep -i address      # or:
+nmcli connection show trueshot-link | grep -i address      # or:
 ip neigh show dev enp0s31f6
-ssh pi@tbot.local                                      # mDNS, if avahi-daemon is running on the Pi (default on Pi OS)
+ssh pi@trueshot.local                                      # mDNS, if avahi-daemon is running on the Pi (default on Pi OS)
 ```
 
 Static IPs instead, if you prefer no DHCP (no internet for the Pi this way):
 
 ```bash
 # laptop
-nmcli connection add type ethernet ifname enp0s31f6 con-name tbot-static \
+nmcli connection add type ethernet ifname enp0s31f6 con-name trueshot-static \
       ipv4.method manual ipv4.addresses 192.168.50.1/24
 # Pi (/etc/dhcpcd.conf, or NetworkManager if you use it)
 #   interface eth0
@@ -39,17 +39,17 @@ nmcli connection add type ethernet ifname enp0s31f6 con-name tbot-static \
 With the link up, everything else is over SSH plus the debug stream:
 
 ```bash
-ssh pi@tbot.local '~/tbot-venv/bin/tbot run --stream'
-# then on the laptop:  http://tbot.local:8080/   (page, /stream.mjpg, /snapshot.jpg, /telemetry)
+ssh pi@trueshot.local '~/trueshot-venv/bin/trueshot run --stream'
+# then on the laptop:  http://trueshot.local:8080/   (page, /stream.mjpg, /snapshot.jpg, /telemetry)
 ```
 
-`stream.host` defaults to `0.0.0.0` and `stream.port` to `8080`; `tbot run --port 8081` implies `--stream`.
+`stream.host` defaults to `0.0.0.0` and `stream.port` to `8080`; `trueshot run --port 8081` implies `--stream`.
 The stream is rate-limited to `stream.fps = 10` at `jpeg_quality = 70` so it does not eat the pipeline's budget —
-it is a debug view, not a recording. For data, use `tbot record` and copy the session:
+it is a debug view, not a recording. For data, use `trueshot record` and copy the session:
 
 ```bash
-rsync -a pi@tbot.local:~/TBOT/software/sessions/20261026-141230-rec sessions/
-scp -r pi@tbot.local:~/TBOT/software/calib calib-from-pi      # calibration files, to compare
+rsync -a pi@trueshot.local:~/TrueShot/software/sessions/20261026-141230-rec sessions/
+scp -r pi@trueshot.local:~/TrueShot/software/calib calib-from-pi      # calibration files, to compare
 ```
 
 For the [HITL bench](HITL.md), run the rig on the Pi and connect the laptop by wired Ethernet; the laptop
@@ -61,18 +61,18 @@ this). Keep the monitor and camera fixed after geometry calibration.
 From the laptop, deploy and retrieve rig data without overwriting the Pi's calibration:
 
 ```bash
-software/scripts/deploy.sh push                    # code -> ~/TBOT/software
+software/scripts/deploy.sh push                    # code -> ~/TrueShot/software
 software/scripts/deploy.sh ssh                     # interactive shell
 software/scripts/deploy.sh pull                    # sessions, calib, local.pi.toml -> software/pi-pulls/<date>-<id>/
-TBOT_HOST=pi@192.168.50.2 software/scripts/deploy.sh push
-software/scripts/deploy.sh pull pi@192.168.50.2    # explicit host overrides TBOT_HOST
+TRUESHOT_HOST=pi@192.168.50.2 software/scripts/deploy.sh push
+software/scripts/deploy.sh pull pi@192.168.50.2    # explicit host overrides TRUESHOT_HOST
 ```
 
 `push` excludes `.venv`, Python caches, sessions, calibration, `config/local.toml`, and prior pulls;
 it does not delete remote files. Both machines need rsync 3.2 or newer. For a local dry-run test,
 create an empty temporary directory and run
-`TBOT_DEPLOY_LOCAL_ROOT=/path/to/temp TBOT_RSYNC_DRY_RUN=1 software/scripts/deploy.sh push`.
-The local root stands in for the Pi's `~/TBOT/software`; SSH is unavailable in this test mode.
+`TRUESHOT_DEPLOY_LOCAL_ROOT=/path/to/temp TRUESHOT_RSYNC_DRY_RUN=1 software/scripts/deploy.sh push`.
+The local root stands in for the Pi's `~/TrueShot/software`; SSH is unavailable in this test mode.
 
 ### "USB" — read this before buying a cable
 
@@ -94,20 +94,20 @@ means one of two different things:
 2. **A USB-Ethernet adapter on the laptop side**, when the laptop has no RJ45. Electrically it is case 1 of §1 —
    NetworkManager treats it as just another wired interface.
 
-Serial is a console, not a data link: it is fine for `tbot bench`, log lines and fixing a broken boot, useless for
+Serial is a console, not a data link: it is fine for `trueshot bench`, log lines and fixing a broken boot, useless for
 MJPEG. Use Ethernet for anything with frames in it.
 
 ### HDMI
 
 A monitor, keyboard and mouse on the Pi gives a local desktop. The only thing it adds over SSH is **OpenCV
-highgui**: `tbot run --display`, `tbot calib-detector --gui`, `tbot calib-intrinsics --gui` and
-`tbot calib-boresight --gui` all need an X/Wayland session on the machine running them (`cv2.imshow`). Over SSH
+highgui**: `trueshot run --display`, `trueshot calib-detector --gui`, `trueshot calib-intrinsics --gui` and
+`trueshot calib-boresight --gui` all need an X/Wayland session on the machine running them (`cv2.imshow`). Over SSH
 they fail unless you forward X11, which is slower than useless for 120 fps video.
 
 Costs: the desktop session and the display pipeline take CPU and memory from a 1 GB Pi 3B that is already tight
-(`tbot bench` before and after is the honest comparison). The normal pattern is:
+(`trueshot bench` before and after is the honest comparison). The normal pattern is:
 
-- **GUI tools on the laptop**, against a *replayed session*: `tbot calib-detector --session sessions/swing-01 --gui`.
+- **GUI tools on the laptop**, against a *replayed session*: `trueshot calib-detector --session sessions/swing-01 --gui`.
 - **Headless on the Pi**: `--report`, `--stream`, `--log-jsonl`.
 - HDMI only when you need to see the live camera on the gun itself, or when the network is down.
 
@@ -117,21 +117,21 @@ No Pi, no camera, no GPIO — all three source types work with `--source` or `ca
 
 ```bash
 # fully synthetic: rendered clay, simulated swing, simulated IMU, simulated GPIO/actuator
-tbot run --source synthetic --sim-armed --stream --port 8080
-tbot run --source synthetic:skeet_incoming --sim-armed --max-frames 600 --log-jsonl /tmp/t.jsonl
-tbot sim --scenarios skeet_crossing trap_straightaway --seeds 5 --out sim.json
+trueshot run --source synthetic --sim-armed --stream --port 8080
+trueshot run --source synthetic:skeet_incoming --sim-armed --max-frames 600 --log-jsonl /tmp/t.jsonl
+trueshot sim --scenarios skeet_crossing trap_straightaway --seeds 5 --out sim.json
 
 # webcam, pretending to be the mono sensor (none | luma | red — see docs/OPTICS.md §5)
-tbot run --source cv:0 --set camera.emulate_mono=red --stream
-tbot record --source cv:0 --seconds 20 --out sessions/desk-test
+trueshot run --source cv:0 --set camera.emulate_mono=red --stream
+trueshot record --source cv:0 --seconds 20 --out sessions/desk-test
 
 # a video file
-tbot run --source video:clips/clay-throws.mp4 --stream
+trueshot run --source video:clips/clay-throws.mp4 --stream
 
 # replay a session recorded on the gun
-tbot run --source replay:sessions/20261026-141230-rec --stream
-tbot calib-detector --session sessions/20261026-141230-rec --gui
-tbot calib-imu sync --session sessions/20261026-141230-rec
+trueshot run --source replay:sessions/20261026-141230-rec --stream
+trueshot calib-detector --session sessions/20261026-141230-rec --gui
+trueshot calib-imu sync --session sessions/20261026-141230-rec
 ```
 
 `--sim-armed` only works with the simulated GPIO backend (`gpio.backend = auto` resolves to `sim` off a Pi); it
@@ -150,8 +150,8 @@ on the 40-pin connector.
 | PQ12 extend | **23** | 16 | output | To an H-bridge input (§4). |
 | PQ12 retract | **24** | 18 | output | To the other H-bridge input. |
 | Ready light (status LED) | **26** | 37 | output | `hw/status_led.py`: LED + **220–330 Ω** to GND (pin 39), see the wiring below. |
-| Latency LED | **27** | 13 | output | `tbot latency-camera`: LED + **330 Ω** to GND, in the camera's view. |
-| Break sense | **22** | 15 | input, pull-up | `tbot latency-actuator`: microswitch to **GND**, closes at trigger break (falling edge = break, rising = sear reset). |
+| Latency LED | **27** | 13 | output | `trueshot latency-camera`: LED + **330 Ω** to GND, in the camera's view. |
+| Break sense | **22** | 15 | input, pull-up | `trueshot latency-actuator`: microswitch to **GND**, closes at trigger break (falling edge = break, rising = sear reset). |
 | IMU SDA | **2** | 3 | I2C1 | GY-521 (MPU-6050), address **0x68**, `dtparam=i2c_arm=on`, 400 kHz. |
 | IMU SCL | **3** | 5 | I2C1 | |
 | IMU power | — | 1 (3V3) + 9 (GND) | — | **3.3 V**. The GY-521's regulator accepts 5 V, but then its logic lines are 5 V-tolerant-by-luck; run the board at 3.3 V. |
@@ -259,9 +259,9 @@ electrical details and calibration fixtures; the PQ12 driver is needed only for 
 |---|---|---|
 | **H-bridge / DC motor driver for the PQ12 fallback**, rated ≥ 12 V | Not needed for the servo build. `actuator.pq12` drives two GPIOs (extend/retract); the PQ12-100-12-S is a bare 12 V DC motor with internal limit switches and no driver of its own | **TB6612FNG** (15 V max, 1.2 A continuous / 3 A peak) fits: PQ12 stall is 210 mA @ 12 V (layout.md, datasheet Rev D). **DRV8833 is only 10.8 V max — do not use it on 12 V.** L298N works but wastes ~2 V and a lot of board space. Wire `AIN1/AIN2` to BCM 23/24; a hardware-gated **STBY/enable** is an uninstalled recommendation (§5). |
 | **Separate servo supply for the MG996R** | The servo's stall current is far beyond what the Pi's 5 V rail can source; brown-outs reboot the Pi mid-shot | The installed second XL4015 is set to 7.0 V. ~2.5 A stall `[INFERENCE: typical for an MG996R-class metal-gear servo at 6 V; not published by TowerPro]`. Common ground with the Pi; **never** from the Pi 5 V pin. At 6 V the stated speed is 0.14 s/60° vs 0.17 s/60° at 4.8 V (TowerPro). |
-| **Latency LED + 330 Ω resistor** | `tbot latency-camera` needs a light the camera can see, switched from BCM 27 | Any 3 mm/5 mm LED. 330 Ω keeps the pin at ~5 mA. Position it in frame, not pointing into the lens. |
-| **Break-sense microswitch + bench fixture** | `tbot latency-actuator` times command → trigger break from a real contact on BCM 22 | A lever microswitch (NO contact to GND) on a jig that holds the trigger set with the sear travel reproduced. Cheap, and the only way to get a real `cmd_to_break_ms`. |
-| **USB microphone / USB audio capture** | `tbot hitl run --live --mic` records the unloaded dry-fire click | The Pi 3B has no audio input; connect the USB microphone to the rig, not the laptop driving the display. Install `alsa-utils`, select a capture device with `tbot hitl mics`, measure mic-to-trigger distance, and calibrate capture latency against break-sense. |
+| **Latency LED + 330 Ω resistor** | `trueshot latency-camera` needs a light the camera can see, switched from BCM 27 | Any 3 mm/5 mm LED. 330 Ω keeps the pin at ~5 mA. Position it in frame, not pointing into the lens. |
+| **Break-sense microswitch + bench fixture** | `trueshot latency-actuator` times command → trigger break from a real contact on BCM 22 | A lever microswitch (NO contact to GND) on a jig that holds the trigger set with the sear travel reproduced. Cheap, and the only way to get a real `cmd_to_break_ms`. |
+| **USB microphone / USB audio capture** | `trueshot hitl run --live --mic` records the unloaded dry-fire click | The Pi 3B has no audio input; connect the USB microphone to the rig, not the laptop driving the display. Install `alsa-utils`, select a capture device with `trueshot hitl mics`, measure mic-to-trigger distance, and calibrate capture latency against break-sense. |
 | **HITL monitor and wired Ethernet** | Known, clock-synchronised targets for end-to-end camera-to-trigger timing | Laptop drives a bright fullscreen monitor; connect it to the Pi via Ethernet (§1). See [HITL.md](HITL.md) for setup and limitations. |
 | **USB-to-TTL serial cable (3.3 V)** — optional | Console when the network is down or the boot fails | CP2102/CH340/FT232 with 3.3 V levels. See §1. |
 | Dupont/JST leads, heat-shrink, a 2-pole connector for the actuator | Field-serviceability: the trigger set has to come off the gun | Use connectors that fit the installed assembly. |
@@ -294,16 +294,16 @@ The build uses the MG996R (`actuator.type = "servo"`). The PQ12 remains supporte
 The servo requires substantially less prediction over the actuator delay. Its 50 Hz PWM frame quantisation is
 the expected dominant jitter source: commands wait 0–20 ms for the next frame, or 20/√12 ≈ 5.8 ms one-sigma
 for uniformly distributed phase. These timings are estimates, not measurements of the installed rig. Measure
-the selected servo with `tbot latency-actuator --type servo`, then use `tbot latency-report` to see the lead at
+the selected servo with `trueshot latency-actuator --type servo`, then use `trueshot latency-report` to see the lead at
 the reference range. Measure the PQ12 separately only if the fallback is fitted.
 
 ## 7. Bring-up order on the Pi
 
 1. `sudo ./scripts/pi_setup.sh`, reboot.
-2. `tbot hwcheck` until there is no FAIL; `tbot hwcheck --interactive` to prove the arming button both ways.
-3. Gun UNLOADED, servo trigger set fitted: `tbot jog servo` to set and `save` the end positions.
-4. Break-sense fixture: `tbot latency-actuator --type servo`, then `tbot latency-report`.
-5. `tbot run --stream` from the laptop browser (`http://<pi>:8080`), dry run; watch `health` in `/telemetry` for
+2. `trueshot hwcheck` until there is no FAIL; `trueshot hwcheck --interactive` to prove the arming button both ways.
+3. Gun UNLOADED, servo trigger set fitted: `trueshot jog servo` to set and `save` the end positions.
+4. Break-sense fixture: `trueshot latency-actuator --type servo`, then `trueshot latency-report`.
+5. `trueshot run --stream` from the laptop browser (`http://<pi>:8080`), dry run; watch `health` in `/telemetry` for
    under-voltage or throttling while the actuator moves.
 6. Calibration in the order of [CALIBRATION.md](CALIBRATION.md).
 7. [HITL bench](HITL.md): dry run first; if timing the actuator, gun unloaded and arming held for each press.
@@ -312,17 +312,17 @@ the reference range. Measure the PQ12 separately only if the fallback is fitted.
 
 Raspberry Pi OS Lite 64-bit trixie (2026-10-06 image, kernel 6.18, libcamera 0.7.2), Python 3.13.5, numpy 2.2.4,
 OpenCV 4.10.0. The SD card was prepared headless with the image's cloud-init files on the boot partition:
-`user-data` (hostname `tbot`, user `pi` with an SSH key, `enable_ssh: true`) and `network-config` (eth0 DHCP).
+`user-data` (hostname `trueshot`, user `pi` with an SSH key, `enable_ssh: true`) and `network-config` (eth0 DHCP).
 The `rpi: {i2c, serial}` keys from the Raspberry Pi blog example were rejected by this image's cloud-init
 ("Unsupported key"); `pi_setup.sh` enables those interfaces anyway. The Pi's clock was ~3 weeks behind on first boot
 until NTP synced — apt refuses repositories while the clock is wrong (`sudo date -s` fixes it).
 
 - `pi_setup.sh`: completed; it now also loads `i2c-dev` (without it there is no `/dev/i2c-1`).
 - `python3 -m pytest`: all tests pass on the Pi.
-- `tbot hwcheck` with nothing but power and Ethernet connected: platform, boot, gpio PASS; camera FAIL (no camera
+- `trueshot hwcheck` with nothing but power and Ethernet connected: platform, boot, gpio PASS; camera FAIL (no camera
   listed), imu FAIL (bus 1 empty) — expected with those devices not wired; **power FAIL: under-voltage and
   throttled to 600 MHz** on a micro-USB supply. Use a 5.1 V / 2.5 A supply (or the XL4015 at 5.1 V) before any
   timing measurement.
-- `tbot bench --source synthetic` while throttled at 600 MHz: detect 32 ms, track 11 ms, solve 6.5 ms p50
+- `trueshot bench --source synthetic` while throttled at 600 MHz: detect 32 ms, track 11 ms, solve 6.5 ms p50
   (overlay 48 ms, encode 13 ms are stream-only) → ~8.5 fps with the overlay, far below `camera.fps = 120`.
-  Re-run `tbot bench` on a proper supply before deciding the frame rate; these numbers are not representative.
+  Re-run `trueshot bench` on a proper supply before deciding the frame rate; these numbers are not representative.

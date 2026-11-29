@@ -9,12 +9,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from tbot.config import load_config
-from tbot.hitl import analysis
-from tbot.hitl.geometry import ScreenMap, screen_pose_homography
-from tbot.hitl.scene import Disc, HitlStore
-from tbot.optics import CameraModel
-from tbot.tools import hitl
+from trueshot.config import load_config
+from trueshot.hitl import analysis
+from trueshot.hitl.geometry import ScreenMap, screen_pose_homography
+from trueshot.hitl.scene import Disc, HitlStore
+from trueshot.optics import CameraModel
+from trueshot.tools import hitl
 
 
 def _screen_map():

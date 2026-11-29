@@ -14,8 +14,8 @@ import time
 
 import pytest
 
-from tbot.camera.proc import SensorProcess
-from tbot.config import Calibration, load_config
+from trueshot.camera.proc import SensorProcess
+from trueshot.config import Calibration, load_config
 
 
 def _cfg(tmp_path):

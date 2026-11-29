@@ -7,9 +7,9 @@ import math
 import numpy as np
 import pytest
 
-from tbot.camera.synthetic import T0_NS, SyntheticSource
-from tbot.config import Calibration, load_config, resolve_path
-from tbot.sim.scenario import SCENARIOS, make_scenario
+from trueshot.camera.synthetic import T0_NS, SyntheticSource
+from trueshot.config import Calibration, load_config, resolve_path
+from trueshot.sim.scenario import SCENARIOS, make_scenario
 
 G_MPS2 = 9.80665
 

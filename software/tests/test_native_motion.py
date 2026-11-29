@@ -1,5 +1,5 @@
-"""The motion detector's native kernel (tbot_motion_* in tbot/vision/_measure.c) gives exactly what the Python
-reference in tbot/vision/motion.py gives: every primitive on random inputs (odd sizes, offsets pointing outside
+"""The motion detector's native kernel (trueshot_motion_* in trueshot/vision/_measure.c) gives exactly what the Python
+reference in trueshot/vision/motion.py gives: every primitive on random inputs (odd sizes, offsets pointing outside
 the frame, masks, empty and saturated images), and the whole detector (MotionDetector with vision.native on and
 off: identical Detection lists, every field, and identical registration stats) on a synthetic moving scene and on
 a real press when one is present.
@@ -16,8 +16,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tbot.vision import _native
-from tbot.vision import motion as M
+from trueshot.vision import _native
+from trueshot.vision import motion as M
 
 K = _native.motion_kernel()
 pytestmark = pytest.mark.skipif(K is None, reason=f"native motion kernel: {_native.status} / {_native.motion_status}")
@@ -331,8 +331,8 @@ def _strict(x):
 
 
 def _pair(cfg_sets, mask, cam, mount):
-    from tbot.config import load_config
-    from tbot.vision.motion import MotionDetector
+    from trueshot.config import load_config
+    from trueshot.vision.motion import MotionDetector
     on = MotionDetector(load_config(sets=[*cfg_sets, "vision.native=true"]), mask, cam, mount)
     off = MotionDetector(load_config(sets=[*cfg_sets, "vision.native=false"]), mask, cam, mount)
     return on, off
@@ -357,7 +357,7 @@ def _same_frame(on, off, fr, R, k):
 @pytest.mark.parametrize("imu", [True, False])
 def test_detector_parity_synthetic(scale, scene, imu):
     import tests.test_motion_detector as T
-    from tbot.types import Frame
+    from trueshot.types import Frame
     cam, mount = T.make_cam(), T.make_mount()
     rays = T.make_rays(cam)
     if scene == "world":
@@ -392,7 +392,7 @@ def test_detector_parity_synthetic(scale, scene, imu):
 def test_detector_parity_slow_test(scene):
     """The slow-mover test (vision.slow_gain) through the C primitives == through their NumPy references."""
     import tests.test_motion_detector as T
-    from tbot.types import Frame
+    from trueshot.types import Frame
     cam, mount = T.make_cam(), T.make_mount()
     rays = T.make_rays(cam)
     tex = T.make_world() if scene == "world" else T.make_sky_trees(T.make_sky())
@@ -422,9 +422,9 @@ PRESSES = [Path(__file__).resolve().parents[1] / "pi-pulls" / "pi-2026-11-20" / 
 def test_detector_parity_real_press(press):
     if not press.exists():
         pytest.skip(f"{press.name} not present")
-    from tbot.camera.replay import ReplaySource
+    from trueshot.camera.replay import ReplaySource
     cfg, cam, mount, mask, session = M._press_objects(press)
-    from tbot.config import load_config  # noqa: F401
+    from trueshot.config import load_config  # noqa: F401
     import dataclasses
     v_on = dataclasses.replace(cfg.vision, native=True)
     v_off = dataclasses.replace(cfg.vision, native=False)
@@ -443,7 +443,7 @@ def test_detector_parity_real_press(press):
 
 @pytest.mark.parametrize("trial", range(36))
 def test_motion_kernel(trial):
-    """tbot_motion_kernel (the fused row pass, or the plane-by-plane one for cells over 256 px) == motion_kernel."""
+    """trueshot_motion_kernel (the fused row pass, or the plane-by-plane one for cells over 256 px) == motion_kernel."""
     rng = np.random.default_rng(3000 + trial)
     h, w = (200, 320) if trial % 4 == 0 else (int(rng.integers(3, 140)), int(rng.integers(3, 230)))
     env = int(rng.choice([1, 2, 3, 3, 4, 5]))

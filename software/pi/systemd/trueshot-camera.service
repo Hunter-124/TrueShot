@@ -1,0 +1,21 @@
+# TrueShot camera mode (trueshotctl camera on|off): the arming button saves full-res stills to snaps/ for calibration.
+# Never drives the trigger actuator. Conflicts with the pipeline service, which needs the camera too.
+[Unit]
+Description=TrueShot camera mode (arming button = take a picture)
+After=multi-user.target
+Conflicts=trueshot-run.service
+# never give up restarting: hours unattended, no network to fix it from
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/TrueShot/software
+ExecStart=/home/pi/trueshot-venv/bin/trueshot snap --config config/local.toml --stream
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

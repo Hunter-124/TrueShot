@@ -10,9 +10,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from tbot.camera.synthetic import T0_NS
-from tbot.sim.scenario import SCENARIOS, make_scenario
-from tbot.tools.sim_eval import (
+from trueshot.camera.synthetic import T0_NS
+from trueshot.sim.scenario import SCENARIOS, make_scenario
+from trueshot.tools.sim_eval import (
     DEBRIS_RADII, evaluate_run, format_scenario_summary, format_table, shot_outcome, summarize_runs,
 )
 from test_synthetic import all_frames, make_calib, make_cfg, open_source

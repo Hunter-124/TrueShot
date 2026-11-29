@@ -6,7 +6,7 @@ import wave
 
 import numpy as np
 
-from tbot.hitl.audio import SimMic, StreamClock, detect_onset, write_wav
+from trueshot.hitl.audio import SimMic, StreamClock, detect_onset, write_wav
 
 
 def test_stream_clock_lower_envelope():
@@ -32,7 +32,7 @@ def test_stream_clock_chunk_boundary_and_fallback():
 
 
 def test_ring_wrap_and_inclusive_clip():
-    from tbot.hitl.audio import MicBase
+    from trueshot.hitl.audio import MicBase
 
     mic = MicBase(1000, 0, 0.005, 'test')
     mic._append(np.arange(4, dtype=np.int16), 1_004_000_000)

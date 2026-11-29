@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from tbot.config import Calibration, load_config
-from tbot.fire.ballistics import ShotModel
-from tbot.tools.sensitivity import (
+from trueshot.config import Calibration, load_config
+from trueshot.fire.ballistics import ShotModel
+from trueshot.tools.sensitivity import (
     build_report, latency_miss_rad, main, pwm_jitter_sigma_s, range_miss_rad,
 )
 

@@ -1,7 +1,7 @@
-# TBOT — current layout contract
+# TrueShot — current layout contract
 
 All dimensions are in millimetres and angles in degrees unless stated otherwise.
-The single assembly is `cad/asm/tbot_full.step+`; its front module, trigger set,
+The single assembly is `cad/asm/trueshot_full.step+`; its front module, trigger set,
 references and harness are shown at their installed positions. Moving parts are
 specified at rest unless a motion angle is stated. Dimensions marked
 [INFERENCE] are estimates, not measurements or physical validation.
@@ -288,7 +288,7 @@ up to approximately 2 and the lens-screw heads are approximately D3.8.
   5.1 plus ear pockets to Y ±12.9; the roof tapers 43° from vertical so it
   prints plate-down without support; D14.6 hole for the boss/lens. Remove the
   lens to fit it if the lens will not pass the D14.6 hole.
-- Assembly: `camera_cover` is component k80 in `cad/asm/tbot_full.step+`, placed with
+- Assembly: `camera_cover` is component k80 in `cad/asm/trueshot_full.step+`, placed with
   the same +10 X offset as the camera (`cam_inno9281`, k30); the four camera
   screws are now `m2x8_cam1..4` (k81..k84, `cad/refs/fasteners/screw_m2x8_pan.step+`),
   head on the cover front X 533.6, tip X 525.6. Their 4.18 mm³ overlap each with
@@ -590,7 +590,7 @@ contacts and connector seating remain open.
   640 × 400, 120 fps capture mode.
 - **As-built IMU:** translation (483.1, 0, 0). The model has no board rotation
   (board axes = gun axes), but the sensor chip as installed is NOT: measured
-  2026-11-15 with `tbot calib-imu axes` (three hand-held poses, fit within
+  2026-11-15 with `trueshot calib-imu axes` (three hand-held poses, fit within
   0.8 deg of an exact axis swap), gun +X = chip -Y, gun +Y = chip -X,
   gun +Z = chip -Z. Chip-to-gun matrix R_gun_imu = [[0,-1,0],[-1,0,0],[0,0,-1]].
 - **Software nominal camera frame:** camera +x = gun -Y, camera +y = gun -Z,
@@ -880,7 +880,7 @@ the set could ride down and back off it.
 Replaces `servo_bracket_L`, `servo_lever`, `trig_clamp_R_v2` and `u18_spacer`
 (rev AG and earlier stay in the repo for reference, suppressed in the assembly).
 New parts: `servo_mount_L`, `btn_mount_R`, `trig_cam`, `jack_shoe`.
-`cad/asm/tbot_full.step+` shows rev AH with all hardware; `cad/asm/trigger_set_AH.step+`
+`cad/asm/trueshot_full.step+` shows rev AH with all hardware; `cad/asm/trigger_set_AH.step+`
 is the four parts plus the servo.
 
 Guard and trigger geometry: see `cad/refs/gun/guard_measured` and `cad/refs/gun/gun_trigger`
@@ -961,7 +961,7 @@ the plug.
 Screws: P1..P3 are M3 × 20, U1, U2, F1, F2 are M3 × 25, heads in the right
 plate at Y −12.5, tips at Y 7.5 and 12.5.
 
-Checks in `cad/asm/tbot_full.step+` (trigger area, 24 members, rev AH-3): no
+Checks in `cad/asm/trueshot_full.step+` (trigger area, 24 members, rev AH-3): no
 interference between printed parts, gun and hardware except the expected ones
 (the two guard models; horn spline teeth on the smooth modelled servo spline,
 14 mm³; M2 self-tapper in the horn hole; jack thread in its nut). Clearances:
@@ -1089,7 +1089,7 @@ The other front-module print files predate rev U and must be re-sliced before pr
   All six parts pass `verify_battery` (carrier_R's SaddleLeadInProfile had a
   redundant dimension, now set to driven). Open risers: the 1.6-long square
   steps at the J-hook ends on both covers (the kernel rejects fillets there).
-- Harness (rev Y): study `tbot_front` in `cad/asm/tbot_full.step+` is now routed with the
+- Harness (rev Y): study `tbot_front` in `cad/asm/trueshot_full.step+` is now routed with the
   harness tools (35 connectors, 25 wires, 0 unrouted; `harness_check` 0 issues at
   0.3 clearance). The old solid bodies k56/k57/k63/k64/k65 are removed from the
   assembly; `ffc_cam_15p` (k59) stays because the ribbon is not in the study. The
@@ -1199,7 +1199,7 @@ The other front-module print files predate rev U and must be re-sliced before pr
 
 ## Files
 
-- `cad/asm/tbot_full.step+`: the only current master assembly, including the gun
+- `cad/asm/trueshot_full.step+`: the only current master assembly, including the gun
   references, front module, trigger set and modelled harness.
 - `cad/parts/`: `nose_clamp_L`, `nose_clamp_R`, `carrier_L`, `carrier_R`,
   `cover_L`, `cover_R`, `belly_cover`, `camera_cover`, `servo_bracket_L`, `servo_lever` and
@@ -1208,7 +1208,7 @@ The other front-module print files predate rev U and must be re-sliced before pr
 - `cad/refs/`: reference models by kind: `gun/` (gun, guard, trigger), `electronics/`,
   `actuators/`, `fasteners/` (screws, nuts, hose clamps) and `hardware/`; `cad/refs/harness/` contains the six modelled harness/FFC parts.
 - `cad/export/`: part STEP exports, `refs/` reference exports, and
-  `asm/tbot_full.step` assembly export.
+  `asm/trueshot_full.step` assembly export.
 - `cad/print/creality_ender_3_0_4_mm_nozzle/`: front-module `.gcode`, `.3mf`
   and `.print.json` files; see the print table for their actual check status.
 - `design/BOM.md` and `design/assembly_sequence.md`: hardware, wiring cuts

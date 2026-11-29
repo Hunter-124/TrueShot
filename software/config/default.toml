@@ -1,4 +1,4 @@
-# TBOT default configuration. Every key is required here; override files (--config) and --set key=value
+# TrueShot default configuration. Every key is required here; override files (--config) and --set key=value
 # only change values. Units are in the key suffix. Gun frame (mm): +X muzzle, +Y gun-left, +Z up, origin at
 # the trigger face (design/layout.md). [INFERENCE] = estimate to be replaced by a measurement/calibration.
 
@@ -9,7 +9,7 @@ height = 400
 fps = 120.0                   # Pi 3B processing budget; sensor does more at 640x400
 exposure_us = 500.0           # with auto_exposure: only where it starts (it finds the light within 0.3 s)
 analogue_gain = 1.0
-auto_exposure = true          # tbot's own AE (camera/autoexposure.py, measurements and rules in its docstring), not
+auto_exposure = true          # TrueShot's own AE (camera/autoexposure.py, measurements and rules in its docstring), not
                               # libcamera's. false = the fixed exposure_us / analogue_gain above
 ae_target_dn = 160.0          # the bright end of the scene (ae_highlight_pct, normally the sky) is held here: 26 % of
                               # full scale, two stops below clipping, where the tone curve gives a clay the most DN
@@ -29,18 +29,18 @@ rotate_180 = false            # layout.md "As-built camera": no board rotation, 
                               # on the rig 2026-11-14: the barrel (above the lens) appears at the TOP of the raw image
 emulate_mono = "none"         # cv/video sources only: none | luma | red (red = mono sensor behind an orange long-pass)
 buffer_count = 4
-stall_s = 0.5                 # live picam (tbot run / record): no frame this long = stalled -> close and reopen the camera
+stall_s = 0.5                 # live picam (trueshot run / record): no frame this long = stalled -> close and reopen the camera
 reopen_timeout_s = 5.0        # a reopened camera with no first frame within this is stalled again (retries back off to 5 s)
-respawn_s = 8.0               # tbot run, camera.process: no frame this long although the camera was reopened -> replace
+respawn_s = 8.0               # trueshot run, camera.process: no frame this long although the camera was reopened -> replace
                               # the whole sensor process (fresh libcamera; ~5 s). Also when it dies or hangs (no heartbeat 3 s)
-idle_fps = 15.0               # tbot run, live sources: frames processed per second while the arming button is UP (0 = all).
+idle_fps = 15.0               # trueshot run, live sources: frames processed per second while the arming button is UP (0 = all).
                               # (15 since 2026-11-17: resting on a rack the gun looks at trees or the ground, a frame
                               # costs 50 ms and at 30 the loop never rests: 80 C indoors. A press is noticed within 67 ms)
                               # Nothing can fire then, and flat out at 100 fps a bare Pi 3B passed 72 C in 8 minutes
                               # (it throttles at 80). The moment the button is held every frame is processed
-process = true                # tbot run, picam only: acquire camera + IMU in a child process (camera/proc.py). In-process
+process = true                # trueshot run, picam only: acquire camera + IMU in a child process (camera/proc.py). In-process
                               # their threads held the interpreter lock and the vision loop ran 2-3x slower. false = threads
-detect_in_process = false     # tbot run, picam + camera.process only. true = a detector process of its own (attitude at the
+detect_in_process = false     # trueshot run, picam + camera.process only. true = a detector process of its own (attitude at the
                               # frame time, scenery filter, detector: vision/handover.py) between the sensor process and
                               # the pipeline, which tracks and solves the frame before meanwhile; the tracks the scenery
                               # filter protects are then one frame older. Measured on the Pi 3B 2026-11-19: 47 -> 55-60
@@ -118,8 +118,8 @@ static_drift = true           # ... after measuring how fast the IMU's world let
                               # ~2.9 deg/s on the 2026-11-17 range presses, 5-25 px over the age window) and moving
                               # the old candidates by that much (StaticFilter.drift)
 native = true                 # measure candidates in the C kernel when it is built (scripts/build_native.sh); false, or
-                              # TBOT_NATIVE=0 in the environment = the Python loop (the reference; same detections)
-psf_px = 1.2                  # 4-sigma diameter of the system blur (pixel box alone = 1.15 px); calibrate: tbot calib-detector --psf [INFERENCE]
+                              # TRUESHOT_NATIVE=0 in the environment = the Python loop (the reference; same detections)
+psf_px = 1.2                  # 4-sigma diameter of the system blur (pixel box alone = 1.15 px); calibrate: trueshot calib-detector --psf [INFERENCE]
 
 [tracker]
 gate_sigma = 4.0
@@ -314,7 +314,7 @@ aim_prior_deg = 1.0           # P(hit) knows a shooter is swinging through the t
                               # over frames that have a solution (fire/solver.py _geometry). 0 = no such prior
 aim_prior_evidence = 0.2      # ... and the prior only counts as far as the measurement supports a shot by itself: below
                               # this P(hit) without the prior, the result is scaled down in proportion. 0.05 against
-                              # 0.2: virtual clays 61 % either way, hits per shot 66 against 71 %; tbot sim (6 seeds)
+                              # 0.2: virtual clays 61 % either way, hits per shot 66 against 71 %; trueshot sim (6 seeds)
                               # 13 against 17 of 54 clays, going-away 0/6 against 4/6 (a young track fired on the prior)
 adaptive = true               # the bar follows the engagement (fire/policy.py); false = the two fixed bars above
 min_hit_probability_floor = 0.2    # adaptive: never fire below this, whatever the excuse (a perfect aim with nothing
@@ -335,7 +335,7 @@ max_shots_per_arm = 1         # one shot per press (raise for doubles; each need
 min_shot_interval_ms = 250.0  # no fire command within this long of the previous one (debris, recoil, trigger reset)
 min_clay_speed_mps = 6.0      # cartesian tracker: never fire at something slower (clays fly 15-30 m/s) [INFERENCE]
 min_clay_speed_sigmas = 2.0   # ... and only when it is SURELY that slow: speed + this many of its own sigma (0 = the
-                              # estimate alone, which starts near 0 on a young track: tbot sim 6 seeds 27 -> 30/54 clays)
+                              # estimate alone, which starts near 0 on a young track: trueshot sim 6 seeds 27 -> 30/54 clays)
 target_nearest_bore = true    # target = the moving confirmed track nearest the bore (the shooter is on the clay), surely-slow
                               # ones (scenery) last. false = the track with the most hits (a tree speck, in trees: 2026-11-19)
 max_target_misses = 1         # never fire on a target missing from the last 2 frames: it is coasting on its prediction (it
@@ -368,7 +368,7 @@ debris_window_ms = 1500.0     # for this long after the predicted break,
 debris_birth_margin_ms = 50.0 # counting tracks born from this long before the break, are fragments
 recoil_settle_ms = 100.0      # after a shot's exit, a new target needs min_track_hits detections later than this
 recoil_detect_g = 3.0         # live fire: |accel| this far from 1 g (held for several samples) after a command = the shot.
-recoil_window_ms = 500.0      # Logged as recoil/no_recoil events; `tbot latency-recoil` calibrates the trigger delay from them
+recoil_window_ms = 500.0      # Logged as recoil/no_recoil events; `trueshot latency-recoil` calibrates the trigger delay from them
 min_range_m = 8.0
 max_range_m = 40.0
 min_elevation_deg = -5.0
@@ -410,14 +410,14 @@ fire_us = 1330.0              # lever -17 deg
 hold_ms = 150.0               # hold at fire before returning to rest
 return_ms = 250.0             # drive back to rest this long, then cut the PWM: the servo is LIMP whenever idle,
                               # so it can never sit stalled against the trigger (a held pulse = continuous stall current)
-min_us = 0.0                  # calibrated travel limits of THIS lever (tbot jog servo: lo / hi / save). 0 = not
+min_us = 0.0                  # calibrated travel limits of THIS lever (trueshot jog servo: lo / hi / save). 0 = not
 max_us = 0.0                  # calibrated: the jog then creeps (max_jump_us per move) and the actuator will not fire
 max_jump_us = 50.0            # jog, before limits are set: the biggest change allowed in one move
-jog_burst_ms = 400.0          # `tbot jog servo`: each move drives for this long, then goes limp
+jog_burst_ms = 400.0          # `trueshot jog servo`: each move drives for this long, then goes limp
 break_us = 0.0                # pulse where the sear breaks (Trigger page: Set as BREAK). 0 = not marked: no pre-travel
 preload_frac = 0.5            # while the arming button is HELD the lever waits this fraction of the way from rest_us
                               # to break_us, so a shot only travels the rest (shorter command -> break). 0 = off;
-                              # capped at 0.9. Re-measure the trigger delay (tbot latency-mic) after changing it
+                              # capped at 0.9. Re-measure the trigger delay (trueshot latency-mic) after changing it
 preload_max_s = 30.0          # stop holding the pre-travel (go limp) after the button has been held this long; 0 = no limit
 
 [actuator.pq12]
@@ -450,7 +450,7 @@ servo_cmd_to_break_ms = 155.0 # measured on this gun (MG996R at 7.0 V, rest 1420
                               # shots of 2026-11-17, command -> ignition 160.2 and 162.0 ms, and ten bench shots by
                               # microphone, 161.3 +/- 1.0 ms; minus gun.lock_time_ms. Was 115 (an estimate), and 95 on
                               # the gun from a 10 fps video. Re-measure after any change to the lever or its mount:
-                              # `tbot latency-recoil --write` (calib/latency.json then overrides this)
+                              # `trueshot latency-recoil --write` (calib/latency.json then overrides this)
 pq12_cmd_to_break_ms = 900.0  # 6.7 mm at 6-10 mm/s [INFERENCE]
 sim_cmd_to_break_ms = 155.0   # what the solver ASSUMES of the simulated actuator (its real delay: actuator.sim.delay_ms)
 servo_cmd_to_break_rest_ms = 0.0   # the same delay when the lever starts from REST, for a gun whose figure above was
@@ -472,7 +472,7 @@ fps = 10.0
 jpeg_quality = 70
 overlay_detail = "clean"      # clean: tracks, the firing solution, the bore, two text lines (raw detections: one dim
                               # pixel each) | debug: every detection box, chip, scenery mark and stage timing.
-                              # Also what press clips are drawn with (`tbot clip --detail` overrides)
+                              # Also what press clips are drawn with (`trueshot clip --detail` overrides)
 
 [record]
 mode = "armed"                # off | armed (every held press of the arming button becomes one session) | continuous
@@ -488,7 +488,7 @@ min_free_mb = 1500            # armed: a press is NOT saved when the disk has le
                               # says so): the pipeline keeps running whatever the card holds. 0 = no check
 clip = "process"              # armed: annotated video of each session (clip.mp4: boxes, tracks, lead, decision, timing).
                               # process = rendered after the release by a low-priority child process | inline = in
-                              # the recorder thread | off. `tbot clip <session>` renders one later
+                              # the recorder thread | off. `trueshot clip <session>` renders one later
 clip_fps = 30.0               # playback rate of the clip; every recorded frame is in it (100 fps capture = 3.3x slow motion)
 
 [paths]

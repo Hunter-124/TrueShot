@@ -7,9 +7,9 @@ below are a record, not something a checkout restores.
 
 ## Access and setup
 
-- Pi: `ssh -o UserKnownHostsFile=~/.ssh/known_hosts_tbot pi@tbot.local` (192.168.0.168 on the home LAN; when
-  mDNS does not resolve use the IP with `-o HostKeyAlias=tbot.local`). The host key changes on every reflash:
-  re-run `ssh-keyscan -t ed25519 tbot.local > ~/.ssh/known_hosts_tbot` instead of editing `~/.ssh/known_hosts`.
+- Pi: `ssh -o UserKnownHostsFile=~/.ssh/known_hosts_trueshot pi@trueshot.local` (192.168.0.168 on the home LAN; when
+  mDNS does not resolve use the IP with `-o HostKeyAlias=trueshot.local`). The host key changes on every reflash:
+  re-run `ssh-keyscan -t ed25519 trueshot.local > ~/.ssh/known_hosts_trueshot` instead of editing `~/.ssh/known_hosts`.
   Credentials: `software/pi/README.md`.
 - **Wi-Fi is weak on the bench** (up to 75 % packet loss seen 2026-11-15): copies and SSH sessions drop. Push
   file by file with retries and verify checksums; run long jobs detached (`setsid nohup … > log`) and poll.
@@ -34,25 +34,25 @@ below are a record, not something a checkout restores.
 |---|---|---|---|
 | camera timestamp offset | +0.03 ms | `latency-camera`, 4000 us exposure (a later 500 us run could not measure it and kept this value) | no (sensor) |
 | exposure end -> user space | ~9.2 ms at 500 us | `latency-camera` | no |
-| servo command -> break | **155 ms** (the file still says 95, an estimate; its own microphone measurement, 161.3 ms to the bang, is what is used: see the last section) | microphone, 10 shots; confirmed by the recoil of 2 live shots (160.2, 162.0 ms) | **yes, after the mount rebuild** (`tbot latency-recoil`) |
+| servo command -> break | **155 ms** (the file still says 95, an estimate; its own microphone measurement, 161.3 ms to the bang, is what is used: see the last section) | microphone, 10 shots; confirmed by the recoil of 2 live shots (160.2, 162.0 ms) | **yes, after the mount rebuild** (`trueshot latency-recoil`) |
 | IMU gyro bias | +0.82 / +6.45 / +0.48 deg/s | `calib-imu bias`; drifts with temperature (z 0.48 -> 0.84 between 24 and 22 C) | no, but redo at the range |
 | IMU axis map | `R_gun_imu` = [[0,-1,0],[-1,0,0],[0,0,-1]] (chip face-down, X/Y swapped) | `calib-imu axes --auto`, 3 hand-held poses, fit within 0.8 deg; also the default now | no |
 | camera-IMU time offset | -6.31 ms (added to IMU stamps) | `calib-imu sync` on a 15 s hand-held swing, correlation 0.971 | no |
 | boresight | pitch -1.71, yaw -4.03 deg | barrel silhouette, nominal lens model | **yes** |
-| lens intrinsics | none (nominal model) | `tbot board` + `calib-intrinsics` | **yes** |
+| lens intrinsics | none (nominal model) | `trueshot board` + `calib-intrinsics` | **yes** |
 | detector blur `detector.psf_px` | 1.2 (guess) | `calib-detector --psf` on clay footage | **yes** |
 
 ## Software state (main)
 
-- Multi-shot (`tbot/fire/engagement.py`): one press fires up to `fire.max_shots_per_arm` shots (default 1; was 3 until 2026-11-16), each at its
+- Multi-shot (`trueshot/fire/engagement.py`): one press fires up to `fire.max_shots_per_arm` shots (default 1; was 3 until 2026-11-16), each at its
   own clay; >= `fire.min_shot_interval_ms = 250` between commands; a shot-at clay (and any duplicate track
   within 1 deg) is never engaged again; tracks born after a shot inside a cone around the broken clay's
   predicted path (2 deg, +15 deg/s, 1.5 s) are debris; after a shot a target needs `min_track_hits` fresh
   detections later than `recoil_settle_ms = 100` past exit. The pipeline does not spend a shot while the
   servo is still cycling (hold 150 + return 250 ms = 400 ms, so doubles are >= ~400 ms apart until the return
   time is measured shorter on the bench). Solver refuses targets slower than 6 m/s (cartesian tracker).
-- Camera: `tbot run` / `tbot record` reopen a stalled camera (`camera.stall_s` = 0.5 s) instead of ending.
-- Heat: `tbot run` warns at 75 C (firmware throttles at 80 C) and on the soft temperature limit.
+- Camera: `trueshot run` / `trueshot record` reopen a stalled camera (`camera.stall_s` = 0.5 s) instead of ending.
+- Heat: `trueshot run` warns at 75 C (firmware throttles at 80 C) and on the soft temperature limit.
 - Tracker: 3-D cartesian EKF (`tracker.model = "cartesian"`). Detector: matched filter + hysteresis + speck
   and local-contrast tests. Solver: extrapolates the gun swing with its angular acceleration.
 - Servo: limp when idle, short bursts, refuses to fire outside calibrated travel.
@@ -62,14 +62,14 @@ below are a record, not something a checkout restores.
 - `calib-boresight --laser [--laser-turns N] [--laser-bg] [--check]`: headless bore-laser boresight. Tested on
   synthetic images and, on the rig, only for the no-dot case (dark room: refuses, writes nothing). **Not yet
   run with a real laser.**
-- Recoil timing: `tbot run --live` logs `recoil` / `no_recoil` events per fire command from the IMU
-  (`fire.recoil_detect_g = 3`, held for 3 samples); `tbot latency-recoil [--write]` turns them into
+- Recoil timing: `trueshot run --live` logs `recoil` / `no_recoil` events per fire command from the IMU
+  (`fire.recoil_detect_g = 3`, held for 3 samples); `trueshot latency-recoil [--write]` turns them into
   `actuator.servo.cmd_to_break`. **Thresholds are untested on real recoil** (first live shots will show).
 - Gyro: the attitude filter re-zeroes the gyro whenever the gun rests for 1 s (`attitude.auto_bias`). Measured
   on the rig at 63 C: 2.2 / 0.0 / -0.9 deg/s left over from the 24 C calibration, removed within 1 s.
   The MPU-6050 start-up transient (first ~7 samples up to 70 deg/s) is now discarded.
-- `scripts/tbotctl` + `pi/systemd/tbot-run.service` (installed on the Pi, **not** enabled at boot):
-  `tbotctl start [dry|live] | stop | status | log | boot on|off | preflight`. Live mode is kept in `/run`, so
+- `scripts/trueshotctl` + `pi/systemd/trueshot-run.service` (installed on the Pi, **not** enabled at boot):
+  `trueshotctl start [dry|live] | stop | status | log | boot on|off | preflight`. Live mode is kept in `/run`, so
   a reboot always returns to dry run.
 - Real-footage check: `sessions/sync1` (15 s indoor hand-held swing) replayed armed in dry run: 0 fire
   decisions out of 749 frames (max P(hit) 0.05) despite ~8 clutter detections per frame.
@@ -86,7 +86,7 @@ the test, and every one of them is recorded ([PRESS_CLIPS.md](PRESS_CLIPS.md)).
   `telemetry.jsonl` (per frame: detections with boxes, scenery dropped, tracks, fire solution, timing,
   exposure), `summary.json` and an annotated `clip.mp4`. Browse at `http://<pi>:8080/clips`. The service no
   longer writes `logs/run-*.jsonl`.
-- **Sensor process** (`camera.process`, `tbot/camera/proc.py`): camera + IMU are acquired in a child process and
+- **Sensor process** (`camera.process`, `trueshot/camera/proc.py`): camera + IMU are acquired in a child process and
   handed over through shared memory. In one process their threads held the interpreter lock: at 100 fps the
   capture thread used 33 % of a core, the IMU thread 22 %, picamera2's own threads 20 %, and every detector
   step ran 2-3x slower live than on stored frames. Live, nothing in view, camera at 100 fps:
@@ -116,7 +116,7 @@ the test, and every one of them is recorded ([PRESS_CLIPS.md](PRESS_CLIPS.md)).
     817/829 with 0.08 false detections a frame -> **829/829 with 0.01**.
   - `detector.local_noise_cell`: busy regions (trees) raise their own threshold; the frame-wide noise is read
     at a low quantile so a picture that is mostly trees does not desensitise the sky.
-  - Scenery filter (`detector.static_reject`, `tbot/vision/clutter.py`): candidates that keep their world
+  - Scenery filter (`detector.static_reject`, `trueshot/vision/clutter.py`): candidates that keep their world
     direction while the gun turns (IMU), allowing for parallax of anything beyond `static_min_range_m`, are
     dropped before they are measured; grey crosses in the clips. On real indoor stills swung through the
     camera model with a pasted clay: ~50 scenery candidates dropped per frame, detector time in clutter down
@@ -127,7 +127,7 @@ the test, and every one of them is recorded ([PRESS_CLIPS.md](PRESS_CLIPS.md)).
 - **Found, not fixed: size reads 12-17 % large on the simulator's clay**, at any resolution. The diameter is a
   second-moment width, exact for an ellipse; an edge-on clay's silhouette is nearer a rectangle (x1.155).
   Range from size then reads ~13 % short. Needs a real clay at a taped distance, edge-on and face-on, before
-  choosing a correction (`tbot calib-detector --psf --range-m`).
+  choosing a correction (`trueshot calib-detector --psf --range-m`).
 - Closed-loop simulator, rig lens, 3 seeds x 8 scenarios: 14 shots / 6 hits after, 14 / 7 before (run-to-run
   noise is +-2, see "Simulator notes").
 
@@ -173,8 +173,8 @@ a darker lens / ND filter would change that.
 blob), not moving (`fire.min_clay_speed_mps`, and the scenery filter drops what is fixed in the world), inside
 `fire.min_range_m`. By design.
 
-**Test mode and shot scoring (new).** `tbotctl start test` = dry run that fires on paper at anything it tracks
-(no speed floor, minimum range 0.5 m, 6 shots a press; things fixed in the world are still ignored). `tbot score sessions/<name>
+**Test mode and shot scoring (new).** `trueshotctl start test` = dry run that fires on paper at anything it tracks
+(no speed floor, minimum range 0.5 m, 6 shots a press; things fixed in the world are still ignored). `trueshot score sessions/<name>
 --image` checks each shot against the frames after it: bore at the exit time (IMU replayed) against the target
 at the arrival time (its detections), split into gun-extrapolation and target-extrapolation error, and writes
 `shot_<n>.png`. First real target (a hawk, hand-held, press `080902`, ordinary dry mode): miss 0.78 deg against
@@ -204,7 +204,7 @@ Firing as soon as P clears the bar instead of at the peak was worse everywhere (
 - `fire.subframe`: the command goes out at the instant of closest approach inside the frame period (one extra
   solution per frame, from the solutions for "now" and "one frame later"); the look-ahead period is the real
   loop period, not the camera's. Timing no longer depends on the frame rate.
-- `fire.min_hit_probability` 0.5 -> 0.4. Not 0.3: the test above assumes a settled track, and `tbot sim`
+- `fire.min_hit_probability` 0.5 -> 0.4. Not 0.3: the test above assumes a settled track, and `trueshot sim`
   (10 seeds x 3 scenarios, +/-2 is noise) broke 18/30 with the old rule, 20/30 with subframe + the new sigma
   at 0.5, 21/30 at 0.4 (crossing 5 -> 8 of 10), but at 0.3 going-away clays fell from 6/6 to 2/6: it fires
   before the track has settled.
@@ -222,7 +222,7 @@ Shot travel time (it is in the solution, with drag: #8 at 366 m/s): 40 ft 39.8 m
 
 **Presses of 09:00 (a hawk past a tree line, a jet).** No dry shot in either.
 - Hawk (`090017`): followed for 2 s at 10-11 m apparent range, bore 0.5-1.2 deg off it throughout; P(hit)
-  peaked at 0.38 against the bar of 0.40. Scored frame by frame (`tbot score --every`, below): of 33 frames
+  peaked at 0.38 against the bar of 0.40. Scored frame by frame (`trueshot score --every`, below): of 33 frames
   with a solution 4 would have hit, the longest unbroken chance 129 ms; real miss p50 0.87 deg against the
   0.75 deg pattern. The gun was right not to fire most of the time, and marginal for one eighth of a second.
 - Jet (`090035`, and the first half of `090013`): no track. It crosses the sky at well under the 1.7 deg/s
@@ -231,7 +231,7 @@ Shot travel time (it is in the solution, with drag: #8 at 366 m/s): 40 ft 39.8 m
 - Loop time in that press: 40-100 ms a frame with the tree line in view (10-25 fps), and two frames of
   340 ms. That is what the rest of this section is about.
 
-**Every frame scored: `tbot score --every`.** Each frame in which the solver had a solution for a settled
+**Every frame scored: `trueshot score --every`.** Each frame in which the solver had a solution for a settled
 track is scored as if the command had gone out on it (same method as for a real shot). Over the six presses
 of today that have a target (192 frames):
 
@@ -248,7 +248,7 @@ Small numbers, and the frames of one press are not independent (the 13 at 0.4-0.
 ordering is right and nothing says the probability is optimistic. Gun extrapolation error p50 0.57 deg, target
 extrapolation error p50 0.77 deg (birds: wings, turns, and 15-25 fps): the target half is the larger one.
 
-**Where the frame time went (Pi 3B, the hawk press replayed through the live loop, `tbot run --source
+**Where the frame time went (Pi 3B, the hawk press replayed through the live loop, `trueshot run --source
 replay:<press>`; ms per frame):**
 
 | | detect | track | solve | all work |
@@ -294,13 +294,13 @@ is sized for something that flies like a clay): 3 of ~35 detections of the small
 
 ## Field mode (2026-11-17: first range day without a laptop)
 
-Set up with `tbotctl boot live`: the gun comes up **LIVE at every power-up** until `tbotctl boot dry`.
-- Mode: `/run/tbot/mode` (RAM, set by `tbotctl start <mode>`) wins over `/etc/tbot/boot-mode` (set by
-  `tbotctl boot live|dry|test`), which wins over dry. `tbotctl status` shows both.
+Set up with `trueshotctl boot live`: the gun comes up **LIVE at every power-up** until `trueshotctl boot dry`.
+- Mode: `/run/trueshot/mode` (RAM, set by `trueshotctl start <mode>`) wins over `/etc/trueshot/boot-mode` (set by
+  `trueshotctl boot live|dry|test`), which wins over dry. `trueshotctl status` shows both.
 - The unit restarts on anything (`Restart=always`, no start limit) and has `WatchdogSec=60`: the frame loop
   reports in every 2 s, a hang is killed and restarted. Tested on the gun: see the commit message.
 - Presses are still recorded in live mode; their clips are not rendered on the gun (`record.clip=off` in
-  live: a render is a second Python + OpenCV process for 10-20 s after every press). `tbot clip sessions/<name>`
+  live: a render is a second Python + OpenCV process for 10-20 s after every press). `trueshot clip sessions/<name>`
   renders one later.
 - `record.min_free_mb = 1500`: a press is not saved when the disk has less than that free; the pipeline keeps
   running. A 29 GB card with 22 GB free holds ~150 presses of 4 s.
@@ -329,7 +329,7 @@ Set up with `tbotctl boot live`: the gun comes up **LIVE at every power-up** unt
 
 ## Simulator notes
 
-- `tbot sim` repeats exactly since 2026-11-17 evening (`sim.process_ms`: the gun's work time is modelled, the
+- `trueshot sim` repeats exactly since 2026-11-17 evening (`sim.process_ms`: the gun's work time is modelled, the
   clock no longer runs on this computer's). Before that ~1/3 of shots differed between runs of the same code.
 - Doubles (`skeet_doubles`, `trap_doubles`), clay breaks with fragments and debris-shot counting exist. Latest
   (95-100 ms delay, 6 seeds): singles outgoing 6/6, trap 6/6, incoming 3/3 of shots taken; **0 debris shots**;
@@ -341,13 +341,13 @@ Set up with `tbotctl boot live`: the gun comes up **LIVE at every power-up** unt
 
 ## Before the range (checklist)
 
-1. Install the **final lens with the IR filter/protector**, set focus (`tbot focus`), then: lens intrinsics
-   (`tbot board`, `calib-intrinsics`, chessboard), then `calib-boresight --barrel` on a full 1280x800 still,
+1. Install the **final lens with the IR filter/protector**, set focus (`trueshot focus`), then: lens intrinsics
+   (`trueshot board`, `calib-intrinsics`, chessboard), then `calib-boresight --barrel` on a full 1280x800 still,
    then re-check the static/barrel mask. These depend on the lens; the IMU, latency and servo values do not.
 2. Secure and strain-relieve the camera ribbon at both ends; prove it with a 60 s hard-swing recording.
 3. Heatsink + airflow/shade for the Pi in the pod.
 4. At the range: rest the gun still for a few seconds after start (the gyro re-zeroes itself), then record sky + clay footage
-   (`tbot record`) before trying live shots: detector thresholds, mask and `psf_px` need real footage
+   (`trueshot record`) before trying live shots: detector thresholds, mask and `psf_px` need real footage
    (`calib-detector`). Exposure may need raising with the IR filter fitted.
 5. Optional, with the user present and agreeing: measure the servo return time so doubles can be faster than
    ~400 ms; servo wake-up from limp (~115 ms) could be cut by holding rest while armed (needs re-measurement).
@@ -365,7 +365,7 @@ recordings, clips, scores and the gun's calibration of the day are in that folde
 live day:
 - **Trigger delay**: recoil says 161 ms command to ignition (two shots, 1.4 ms apart), the same as the bench
   microphone said; the gun used 95 + 6 ms. Set `cmd_to_break` to ~155 ms once the new servo mount is on, and
-  confirm with `tbot latency-recoil`.
+  confirm with `trueshot latency-recoil`.
 - **Armed frame rate** was 19-43 fps, not 100.
 - **Gun extrapolation error** (p50 0.82 deg) is now larger than the pattern radius (0.75 deg).
 
@@ -381,11 +381,11 @@ has been on the gun yet.** `scripts/deploy.sh push` brings it there; the first p
   6 -> 2 (measured 1.0 and 1.4 ms: the PWM starts with the command, the 50 Hz frame does not quantise it).
 - **The gun's own `calib/latency.json` needs no edit.** It holds the 95 ms video estimate and, beside it, the
   microphone measurement that was set aside. A measurement kept beside an estimate now wins over the estimate
-  (`config.LatencyBudget`): that file reads 155.3 ms as it is. `tbot latency-report` shows the source as
+  (`config.LatencyBudget`): that file reads 155.3 ms as it is. `trueshot latency-report` shows the source as
   `measured (microphone)`.
 - The servo mount has been rebuilt since, which can move the delay. Every live shot is still timed by its
   recoil, and a shot more than 15 ms from the assumed delay now logs `TRIGGER DELAY is off by ...`. After a
-  few shots with the new mount: `tbot latency-recoil --write` (`--min-shots 2` if they agree).
+  few shots with the new mount: `trueshot latency-recoil --write` (`--min-shots 2` if they agree).
 - What a wrong delay costs (virtual clays, below): 10 ms off 0.4 points of clays hit, 20 ms 1 point, 60 ms
   (the range day) 6 points. Within 10 ms is good enough.
 - The two real shots judged at the time the charge really left (recoil, not the plan): both passed **1.04 deg**
@@ -419,12 +419,12 @@ the last 100 ms. Error / sigma on those frames: p50 1.11, p90 2.29, p99 3.27 at 
 
 **Refit for the fast trigger, 2026-11-21.** Those terms all grow with the square of the delay, so when the trigger
 came down to 48-69 ms (2026-11-19) the gun's sigma fell to 0.04-0.2 deg while the real error did not: scored
-against what followed, every solved frame of 135 presses (`tbot.tools.score`, every=True), the gun extrapolation
+against what followed, every solved frame of 135 presses (`trueshot.tools.score`, every=True), the gun extrapolation
 error is 0.57 x the swing during the delay at every size of swing (0.07 deg at < 0.25 deg of swing, 0.74 at 1-2
 deg), 2-2.6 x the sigma the solver gave. Even a perfect constant-rate guess from the 500 Hz gyro misses by 0.40 x
 the swing over 69 ms: a hand does not keep its rate that long. P(hit) was overconfident (frames given 0.5-1.0
 hit 0-46 %), and the backyard shots of 2026-11-21 went on frames that missed (3 of 7 hit). A term linear in the
-delay, `fire.gun_swing_sigma_frac` x |rate| x delay, fixes the scale. Replayed (`tbot rescore`) and scored:
+delay, `fire.gun_swing_sigma_frac` x |rate| x delay, fixes the scale. Replayed (`trueshot rescore`) and scored:
 
 | gun_swing_sigma_frac | range shots hit | backyard shots hit | virtual clays hit |
 |---|---|---|---|
@@ -470,7 +470,7 @@ swinging through the target. `fire.aim_prior_deg` (1.0) is that knowledge, as a 
 predicted miss is shrunk accordingly. A prior is not a measurement, so it only counts as far as the
 measurement supports a shot by itself (`fire.aim_prior_evidence` 0.2: below that plain P(hit), the result is
 scaled down). Without that guard a track three frames old read 0.36 with nothing known, and going-away
-clays in `tbot sim` fell from 4/6 to 0/6. Now, 58 000 virtual-clay frames scored as if fired:
+clays in `trueshot sim` fell from 4/6 to 0/6. Now, 58 000 virtual-clay frames scored as if fired:
 
 | P(hit) given | 0.05-0.1 | 0.1-0.2 | 0.2-0.3 | 0.3-0.4 | 0.4-0.5 | 0.5-0.6 | 0.6-0.8 |
 |---|---|---|---|---|---|---|---|
@@ -479,7 +479,7 @@ clays in `tbot sim` fell from 4/6 to 0/6. Now, 58 000 virtual-clay frames scored
 (a little careful at the low end, right at the top). The 81 real frames of the range day with a solution,
 replayed: under 0.1: 12 % (57 frames), 0.1-0.3: 31 % (13), 0.3-0.7: 55 % (11).
 
-**The bar** (`tbot/fire/policy.py`, `fire.adaptive`). With the right delay the old bars were far out of
+**The bar** (`trueshot/fire/policy.py`, `fire.adaptive`). With the right delay the old bars were far out of
 reach: on the real frames of the range day, replayed with 164 ms, the old rule (0.40, 0.30 after 0.7 s, old
 P) fires on **1 press of 9**. The bar now starts at `min_hit_probability` (0.40) and is lowered to
 - `adaptive_reach` (0.85) x what a perfect aim would be worth right now: a rough swing cannot give 0.40,
@@ -499,12 +499,12 @@ and never below `min_hit_probability_floor` (0.20). Clays hit, 1500 virtual clay
 
 Read it honestly: the adaptive bar is not better than the best fixed bar, it **is** the best fixed bar without
 knowing which one that is. Started at 0.35, 0.40, 0.50 or 0.60 it lands on 63, 63, 62 and 61 %; a fixed bar of
-0.40 loses 6 points to it and a fixed 0.50 loses 25. `reach` does most of it. The same change in `tbot sim` (6 seeds x 8 scenarios, Pi timing):
+0.40 loses 6 points to it and a fixed 0.50 loses 25. `reach` does most of it. The same change in `trueshot sim` (6 seeds x 8 scenarios, Pi timing):
 old rule 11 shots, 6 of 54 clays; now 24 shots, **17 of 54** (hit rate per shot 55 -> 71 %).
 
 ### Two test benches on real data, and a simulator that repeats
 
-- **`tbot vclay <presses>`: virtual clays through recorded gun motion.** Keeps the real swing (IMU) and the
+- **`trueshot vclay <presses>`: virtual clays through recorded gun motion.** Keeps the real swing (IMU) and the
   real frame times of a press and replaces only the target: a clay built to be where a charge of some moment
   of the press would arrive, flying at clay speed, as fast across the sky as the gun was really swinging
   times a swing-through factor (set from the range day: bore and clay moved against each other at 2.3 / 7 /
@@ -513,12 +513,12 @@ old rule 11 shots, 6 of 54 clays; now 24 shots, **17 of 54** (hit rate per shot 
   a minute. `--policies` (rules on the same clays), `--calibration` (is P honest), `--delay-error-ms`,
   `--cmd-late-ms`, `--imu-lag-ms`, `--fps N --age-ms M` (what a faster loop is worth). It is a relative test:
   the clays are built around the path the bore took, so a chance always exists.
-- **`tbot rescore <presses>`: the recorded frames through today's software.** Real frames, real IMU, the
+- **`trueshot rescore <presses>`: the recorded frames through today's software.** Real frames, real IMU, the
   button held when the shooter held it, the gun's lens / mount / load / calibration from the press itself;
-  scored like `tbot score` (planned shot against where bore and target really were), `--every` for all frames
+  scored like `trueshot score` (planned shot against where bore and target really were), `--every` for all frames
   with a solution. 5 s for the nine presses. Range day at 164 ms: **6 shots, 3 planned hits** (old rule: 1
   shot, 0). This is the regression test for anything that touches the decision.
-- **`tbot sim` now runs on the gun's time and repeats exactly.** `sim.process_ms` (22) is the Pi's work per
+- **`trueshot sim` now runs on the gun's time and repeats exactly.** `sim.process_ms` (22) is the Pi's work per
   frame: the simulated loop takes the newest frame each time round (42 of the camera's 100-120 a second),
   the solver runs on a frame ~40 ms old, on a clock that only moves when the simulation moves it. Before, it
   ran at this computer's speed (every frame, 3 ms old: 19 of 54 clays against 17 on the gun's time) and a
@@ -569,21 +569,21 @@ computes. Tracker 1.5, attitude 1.3, solver 0.2 (10-15 on the frame that fires, 
 
 ### The native measurement kernel (measured on the Pi 2026-11-18)
 
-The step above is in: `tbot/vision/_measure.c` (one file, no Python headers, called through `ctypes` by
-`tbot/vision/_native.py`) is the loop of `ClayDetector._measure` and `_adaptive_moments`, statement for
+The step above is in: `trueshot/vision/_measure.c` (one file, no Python headers, called through `ctypes` by
+`trueshot/vision/_native.py`) is the loop of `ClayDetector._measure` and `_adaptive_moments`, statement for
 statement. The Python loop is untouched: it runs whenever the library is not built, does not load, is from
-another version of the C file, or is switched off (`detector.native = false`, or `TBOT_NATIVE=0` in the
+another version of the C file, or is switched off (`detector.native = false`, or `TRUESHOT_NATIVE=0` in the
 environment), and it is the reference in `tests/test_native_measure.py`.
 
 - **Build:** `scripts/build_native.sh` (`cc -O2 -shared -fPIC -ffp-contract=off`; `clang` builds a DLL on the
-  laptop). `scripts/pi_setup.sh` installs `gcc` and calls it. The binary is not in git. `tbot bench` prints
+  laptop). `scripts/pi_setup.sh` installs `gcc` and calls it. The binary is not in git. `trueshot bench` prints
   whether the kernel is in use, or why not.
 - **Same detections.** Built scenes (both polarities, edge-on, image border, mask, clutter, colour, tiny
   frames), all eight simulator scenarios and all nine range presses of 2026-11-17, native against Python:
   the same candidates accepted and rejected, area / bounding box / peak contrast equal, positions and
   diameters equal to rounding (~1e-8 relative; the test allows 1e-3 px and 1e-3). They are not bit for bit:
   the C library's `expf` and NumPy's float32 `exp` round differently in the last place.
-- **Downstream:** `tbot sim --seeds 6` and `tbot rescore` on the nine presses print the same report with the
+- **Downstream:** `trueshot sim --seeds 6` and `trueshot rescore` on the nine presses print the same report with the
   kernel on and off (24 shots / 17 hits; 6 shots / 3 hits). In the full-precision JSON the numbers agree to
   ~1e-8 (the worst is 3e-6, on a minimum over a run), and one fire time of 48 runs differs by 1 ns.
 - **One trap worth knowing:** when the Gaussian weight wanders off a faint blob (a speck on the horizon),
@@ -592,12 +592,12 @@ environment), and it is the reference in `tests/test_native_measure.py`.
   `DBL_EPSILON`). The detector measures it once (`_moments_m00_floor`) and the kernel follows, so such a
   window gives the same junk either way. It is junk: a guard in `_adaptive_moments` would be the real fix.
 - **Laptop timing** (AMD64, Python 3.13, the loop only, per candidate handed to it): Python 0.30 ms ->
-  native 0.022 ms on the simulator scenarios (x13), 0.38 -> 0.044 ms on the range presses (x9). `tbot bench`
+  native 0.022 ms on the simulator scenarios (x13), 0.38 -> 0.044 ms on the range presses (x9). `trueshot bench`
   (skeet_crossing, no overlay): detect 3.68 -> 2.49 ms median, 5.45 -> 3.52 ms p95.
 - **Pi 3B (2026-11-18, OpenCV 4.10, NumPy 2.2):** `tests/test_native_measure.py` passes there too. The whole
   pipeline over three recorded range presses (299 armed frames, replay with their IMU, scenery filter on,
   warm page cache), kernel off -> on: frame p50 19.4 -> 15.8 ms, p90 30.7 -> 19.4 ms; detector components
-  stage p50 10.4 -> 6.3 ms, p90 19.5 -> 7.5 ms. `tbot bench` on the synthetic crossing (a clean sky, few
+  stage p50 10.4 -> 6.3 ms, p90 19.5 -> 7.5 ms. `trueshot bench` on the synthetic crossing (a clean sky, few
   candidates) moves less: total p95 11.0 -> 8.9 ms. (A first replay run read 8 ms more in `downscale`:
   that is the recorded frames coming off the SD card on first touch, not the kernel.)
 
@@ -648,19 +648,19 @@ three threads behind one interpreter lock) and lost ~15 frames every 20 s. Now:
 ### Restarts and power cycles
 
 - **Power-up to first frame: 48 -> 38.5 s** (measured: reboot to the first status line). The service no longer
-  waits for `multi-user.target` (~5 s), and `tbot run` spawns the sensor process before importing the
+  waits for `multi-user.target` (~5 s), and `trueshot run` spawns the sensor process before importing the
   pipeline, so the two load OpenCV in parallel (~4 s; `import cv2` alone is 5 s on the Pi 3B, apt's build
   links half the system). What is left is the OS's own boot (NetworkManager, cloud-init) before the service
   starts at ~20 s.
-- `systemctl stop` / `tbotctl stop` is clean now (it printed five Python tracebacks every time:
+- `systemctl stop` / `trueshotctl stop` is clean now (it printed five Python tracebacks every time:
   multiprocessing semaphores racing their cleanup; the stop request goes over the pipe now, and
   `KillMode=mixed` lets the pipeline stop its sensor process itself).
-- **The log survives a power cycle:** `logs/tbot-run.log` (5 MB x 4, rotated) gets every log line and one
-  status line every 10 s. The journal (`tbotctl log`) is in RAM and starts empty after every boot.
+- **The log survives a power cycle:** `logs/trueshot-run.log` (5 MB x 4, rotated) gets every log line and one
+  status line every 10 s. The journal (`trueshotctl log`) is in RAM and starts empty after every boot.
 - The debug stream failing to start (port taken) no longer stops the gun.
 - `scripts/deploy.sh push` works from Windows without rsync (tar over scp, LF line endings, uncommitted edits
-  included unless `TBOT_DEPLOY_REV=HEAD`), precompiles the Python and builds the native kernel on the Pi.
-  After pushing a changed unit file: `tbotctl install`.
+  included unless `TRUESHOT_DEPLOY_REV=HEAD`), precompiles the Python and builds the native kernel on the Pi.
+  After pushing a changed unit file: `trueshotctl install`.
 
 ### Graphics
 
@@ -670,10 +670,10 @@ three threads behind one interpreter lock) and lost ~15 frames every 20 s. Now:
   with the pattern circle, an edge arrow when the lead point is off screen, a FIRE flash. Draws a busy frame
   in 7-8.5 ms on the Pi (was 31-39 ms); old recordings still draw. Samples: `docs/overlay_samples/`
   (`after_pi_opencv4_*.png` are drawn on the Pi itself).
-- **Simulator graphics:** `tbot simviz` (or `tbot sim --render DIR`): per run an MP4 (camera view with the
+- **Simulator graphics:** `trueshot simviz` (or `trueshot sim --render DIR`): per run an MP4 (camera view with the
   overlay, plan and elevation views of the true and tracked paths, intercept close-up to scale, the shot in
   flight, breaks and fragments, a timeline) and a summary PNG, plus a contact sheet. Watching a run changes
-  nothing in it (`tbot sim` prints the same report; a test checks it). Samples: `docs/sim_samples/` (the
+  nothing in it (`trueshot sim` prints the same report; a test checks it). Samples: `docs/sim_samples/` (the
   MP4s are not in git).
 
 ### Still open
@@ -691,10 +691,10 @@ On the gun (Pi `config/local.toml`, `calib/`), all bench, gun unloaded:
 - **Servo** (new MG996R, rev AH cam inside the guard, horn fitted at 1500 us): a LOWER pulse pulls the trigger.
   Touch 1320 us, break ~1095 us (1100 does not break). `rest_us 1340`, `fire_us 1075`, `min_us 1070`,
   `max_us 1500`, `hold_ms 400` (with 150 ms the servo was sent back before the cam pulled through).
-- **Trigger delay**: `tbot latency-mic`, 10 trials: click (hammer fall) 197.7 +/- 1.4 ms after the command, so
-  `cmd_to_break` **191.7 ms** (was 155 with the old servo and lever). Confirm with `tbot latency-recoil` on the
+- **Trigger delay**: `trueshot latency-mic`, 10 trials: click (hammer fall) 197.7 +/- 1.4 ms after the command, so
+  `cmd_to_break` **191.7 ms** (was 155 with the old servo and lever). Confirm with `trueshot latency-recoil` on the
   first live shots.
-- **`tbot latency-mic` fix**: it wrote the click time as `cmd_to_break_ms`, and the budget adds
+- **`trueshot latency-mic` fix**: it wrote the click time as `cmd_to_break_ms`, and the budget adds
   `gun.lock_time_ms` on top, so the lock time was counted twice (6 ms late). It now writes
   `cmd_to_break_ms = cmd_to_bang_ms - gun.lock_time_ms` and keeps `cmd_to_bang_ms` beside it. Today's file was
   corrected by hand the same way before the fix.
@@ -702,7 +702,7 @@ On the gun (Pi `config/local.toml`, `calib/`), all bench, gun unloaded:
 ## Scenery filter: in C, and it now measures the gyro drift (2026-11-18, day)
 
 Checked against the nine range presses of 2026-11-17, replayed with the calibration they were recorded with
-(`tbot rescore` does the same; the laptop's own `calib/` is empty, so a plain replay has the wrong camera).
+(`trueshot rescore` does the same; the laptop's own `calib/` is empty, so a plain replay has the wrong camera).
 
 **Why it dropped so little in the trees.** Optical flow of the tree line (corners tracked between
 consecutive frames, 660 pairs, every press) against the attitude: axes and scale are right (flow = 1.00 x
@@ -714,7 +714,7 @@ slides fixed scenery 5-25 px; the tolerance was 3 px, so leaf gaps and branch ti
 The bias also tilts the speed gate, but not the lead: the clay and the bore are both seen in the same turning
 world.
 
-**What changed** (`tbot/vision/clutter.py`, `_measure.c`):
+**What changed** (`trueshot/vision/clutter.py`, `_measure.c`):
 - `detector.static_drift` (on): the filter estimates the slide itself. Every pair of a candidate now and one
   in an old frame votes for (c - d) / age on a 4 px/s grid along the camera's x / y; scenery agrees, clays
   and chance pairings scatter; a clear peak (8+ votes, 4x an even spread) is folded into the estimate (gain
@@ -723,8 +723,8 @@ world.
 - `static_min_age_ms` 50 -> **100**, `static_tol_px` 3 -> **2**: with the drift gone the match can be tight, and
   the longer baseline separates slow clays (scenery now means under ~0.6 deg/s against the world, was 1.7).
 - Telemetry `scenery_drift_dps` per frame, and `gyro drift N dps` on the status line from 1 deg/s.
-- The whole per-frame pass runs in C (`tbot_scenery`, same library as the measurement kernel; Python kept as
-  the reference and fallback, `detector.native = false` / `TBOT_NATIVE=0`). Same decisions, counts, order
+- The whole per-frame pass runs in C (`trueshot_scenery`, same library as the measurement kernel; Python kept as
+  the reference and fallback, `detector.native = false` / `TRUESHOT_NATIVE=0`). Same decisions, counts, order
   and drift estimate as the Python on random swings through scenery (five camera models, with and without a
   simulated 3 deg/s bias) and through the whole pipeline on all nine presses (`tests/test_native_scenery.py`).
   Laptop, presses: 1.43 ms (Python, with the drift) -> **0.25 ms**; the Python pass before today was 0.54.
@@ -744,8 +744,8 @@ world, drawn into the real press frames and run through the real detector, filte
 | filter off | 81.9 % | 0 | 3.89 | 0 |
 
 Slow clays gained most (3 deg/s: 37 -> 87 % found). Worst press for clutter (`105335`, tree line filling half
-the frame): 12.5 -> ~40 scenery candidates dropped a frame. `tbot sim --seeds 6`: 19/54 clays broken from 28
-shots (17/54 from 24 before). `tbot rescore`: 8 shots, 3/7 scored would have hit (6 shots, 3/6 before; one
+the frame): 12.5 -> ~40 scenery candidates dropped a frame. `trueshot sim --seeds 6`: 19/54 clays broken from 28
+shots (17/54 from 24 before). `trueshot rescore`: 8 shots, 3/7 scored would have hit (6 shots, 3/6 before; one
 planned hit on `104603` became a 0.78 deg miss against a 0.75 deg pattern - seven shots do not separate them).
 
 **Open:** the drift estimate is the gyro bias seen from the camera; feeding it back into the attitude (bias
@@ -755,7 +755,7 @@ the attitude every other stage uses, a day-of-range change too far.
 ## 2026-11-18 (evening): shooting sooner - young tracks were called far less certain than they are
 
 The gun followed its target 0.3-0.5 s before it fired, where a shooter is on the clay sooner. Where the time
-went: once a real chance existed the bar took it within ~50 ms (`tbot vclay`), so the wait was not the bar. It
+went: once a real chance existed the bar took it within ~50 ms (`trueshot vclay`), so the wait was not the bar. It
 was what fed it. **P(hit) was underconfident on young tracks**: the target's own 1-sigma was about twice the
 real error under 0.25 s of track age (error / sigma p50: real presses 0.59, virtual clays 0.61, against 1.18 for
 a true sigma), and right by ~0.5 s. Frames of tracks 0.15-0.25 s old given P 0.15 hit 54-62 %.
@@ -768,18 +768,18 @@ a true sigma), and right by ~0.5 s. Frames of tracks 0.15-0.25 s old given P 0.1
 - **Speed gate on what is known** (`fire.min_clay_speed_sigmas` = 2): "too slow for a clay" now means speed +
   2 sigma < 6 m/s. The velocity prior is zero-mean, so a young track's speed starts near 0 and climbs: on the
   range day a clay sat "too slow" for 20 frames at P up to 0.51, and a tighter prior made that worse.
-- `tbot vclay --quick` (the crossing 0.35-0.7 s after the clay appears) and the track age at the shot in every
+- `trueshot vclay --quick` (the crossing 0.35-0.7 s after the clay appears) and the track age at the shot in every
   result; telemetry `decision.track_sigma_deg` / `gun_sigma_deg`.
 
 **Measured:**
 
-| | `tbot sim --seeds 6` | vclay (0.7-1.6 s in view) | vclay `--quick` | `tbot rescore` |
+| | `trueshot sim --seeds 6` | vclay (0.7-1.6 s in view) | vclay `--quick` | `trueshot rescore` |
 |---|---|---|---|---|
 | before | 19/54 broken, 68 % per shot | 66.7 %, track age at shot 296 ms | 64.3 %, 231 ms | 3 of 7 scored hit |
 | priors only | 27/54, 75 % | | | |
 | **priors + gate** | **30/54, 79 %**, break p50 0.96 -> 0.85 s | **68.6 %, 282 ms** | **68.3 %, 209 ms** | 3 of 7; `105523` 168 ms sooner, still a hit |
 
-Tried and not taken: `fire.aim_prior_evidence` 0.2 -> 0.1 (virtual clays 70 %, but `tbot sim` crossing and
+Tried and not taken: `fire.aim_prior_evidence` 0.2 -> 0.1 (virtual clays 70 %, but `trueshot sim` crossing and
 outgoing 0/6: young tracks fired on the prior, as noted when it was set); `fire.min_track_hits` 5 -> 4 / 3
 (sim 27/54, vclay within noise); faster bar relax / lower bar (within noise).
 
@@ -796,7 +796,7 @@ Pre-travel (60 % of rest -> break while the button is held) and the PWM frame re
 nothing else changed. The gun error at the shot is now 0.09-0.10 deg p50 (was ~0.7): **the target prediction
 (0.18-0.22 deg) is the larger half**, where it was a quarter. Two things were still set for the old trigger.
 
-**1. The delay depends on where the lever is** (`tbot/fire/trigger.py`, `TriggerDelay`). 38.5 ms is true only
+**1. The delay depends on where the lever is** (`trueshot/fire/trigger.py`, `TriggerDelay`). 38.5 ms is true only
 while the lever waits at the pre-travel. The solver assumed it always; it is now:
 
 | lever | when | delay used |
@@ -808,11 +808,11 @@ while the lever waits at the pre-travel. The solver assumed it always; it is now
 | pre-travel off / break not marked | always | from rest |
 
 The from-rest figure is `calib/latency.json actuator.servo.from_rest.cmd_to_break_ms` (the gun: 191.7 +/- 1.4,
-microphone, 2026-11-18; `tbot latency-mic --from-rest` re-measures it) or `latency.servo_cmd_to_break_rest_ms`.
+microphone, 2026-11-18; `trueshot latency-mic --from-rest` re-measures it) or `latency.servo_cmd_to_break_rest_ms`.
 Without one there is a single delay, as before. A dry run has no actuator object, so the model works from the
 press, the shots and the clock alone and plans exactly as a live run does. Telemetry: `decision.fire_delay_ms`,
 `decision.trigger_state`; the recoil check compares each shot with the delay it was planned with, and
-`tbot latency-recoil` only uses shots fired from the parked lever. **Not measured:** the moving-lever delay is a
+`trueshot latency-recoil` only uses shots fired from the parked lever. **Not measured:** the moving-lever delay is a
 model (the spread given to it is `latency.servo_transit_jitter_frac` x the time moved, [INFERENCE]); a shot in
 the first 150 ms of a press is rare, and before today it was planned 150 ms wrong.
 

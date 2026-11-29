@@ -1,4 +1,4 @@
-"""Build TBOT_presentation.pptx from the deck source in deck/ (layout transcribed by hand from the slide HTML).
+"""Build TrueShot_presentation.pptx from the deck source in deck/ (layout transcribed by hand from the slide HTML).
 
     python docs/presentation/build_pptx.py
 
@@ -23,8 +23,8 @@ from pptx.util import Emu, Pt
 
 HERE = Path(__file__).resolve().parent
 MEDIA = HERE.parent / "media"
-OUT = HERE / "TBOT_presentation.pptx"
-TMP = Path(tempfile.mkdtemp(prefix="tbot_pptx_"))
+OUT = HERE / "TrueShot_presentation.pptx"
+TMP = Path(tempfile.mkdtemp(prefix="trueshot_pptx_"))
 
 HEAD_FONT = "Segoe UI Semibold"
 BODY_FONT = "Segoe UI"
@@ -223,8 +223,8 @@ def steps(s, x, y, w, items, size=28, gap=18):
 s = new_slide(notes="Open with the one-line idea: I swing the gun and hold a button, the machine picks the instant to fire. Everything bolted to the gun in this photo is 3D printed and clamps on; the gun itself is unmodified. This is the build as of this morning.")
 pic(s, MEDIA / "build_2026-11-20_left.jpg", 0, 568, 1920, 512)
 text(s, L, 128, W, 32, "Mechanical design project · Oct 25 – Nov 19, 2026", 24, ACCENT, bold=True, caps=True, tracking=3)
-text(s, L, 172, W, 160, "TBOT", 150, FG, bold=True, font=HEAD_FONT, spacing=1.0)
-text(s, L, 350, W, 60, "A shotgun that decides when to pull its own trigger.", 44, FG)
+text(s, L, 172, W, 160, "TrueShot", 150, FG, bold=True, font=HEAD_FONT, spacing=1.0)
+text(s, L, 350, W, 60, "A computer vision assisted fire control solution.", 44, FG)
 text(s, L, 428, W, 44, "Hunter Edmonds", 32, MUTED)
 
 # 2 problem
@@ -238,7 +238,7 @@ for i, (num, cap) in enumerate([("20 m/s", "Roughly how fast a crossing clay mov
     text(s, x, y, cw, 130, num, 120, ACCENT, font=HEAD_FONT, spacing=1.0)
     text(s, x, y + 150, cw, 80, cap, 28, MUTED, spacing=1.2)
 text(s, L, 1080 - 128 - 110, W, 110,
-     "A shooter solves this by feel. TBOT solves it by measuring every delay and firing early by exactly that much.",
+     "A shooter solves this by feel. TrueShot solves it by measuring every delay and firing early by exactly that much.",
      44, FG, spacing=1.15)
 
 # 3 concept

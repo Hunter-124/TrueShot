@@ -12,10 +12,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tbot.app import overlay
-from tbot.app.run import Pipeline, vision_engine
-from tbot.config import load_calibration, load_config
-from tbot.optics import CameraModel, MountModel
+from trueshot.app import overlay
+from trueshot.app.run import Pipeline, vision_engine
+from trueshot.config import load_calibration, load_config
+from trueshot.optics import CameraModel, MountModel
 
 ROOT = Path(__file__).resolve().parents[1]
 PRESS = ROOT / "field_data" / "2026-11-17-range" / "presses" / "20261117-104806-press"
@@ -41,8 +41,8 @@ def _cfg(tmp_path, engine="motion", *sets, rig=True):
 def _synthetic_pipe(cfg, calib, scenario, armed=True, seed=1):
     import time
 
-    from tbot.camera.synthetic import SyntheticSource
-    from tbot.hw.gpio import open_gpio
+    from trueshot.camera.synthetic import SyntheticSource
+    from trueshot.hw.gpio import open_gpio
 
     source = SyntheticSource(cfg, calib, scenario=scenario, seed=seed)
     gpio = open_gpio(cfg)
@@ -69,8 +69,8 @@ def _run(pipe, max_frames=None):
 
 # ----------------------------------------------------------------------------------------------- engine switch
 def test_default_engine_is_motion_and_builds_the_motion_stages(tmp_path):
-    from tbot.vision.motion import MotionDetector
-    from tbot.vision.tracker_motion import MotionTracker
+    from trueshot.vision.motion import MotionDetector
+    from trueshot.vision.tracker_motion import MotionTracker
 
     assert load_config().vision.engine == "motion"
     cfg, calib = _cfg(tmp_path)
@@ -85,10 +85,10 @@ def test_default_engine_is_motion_and_builds_the_motion_stages(tmp_path):
 
 
 def test_legacy_engine_builds_the_software_of_2026_11_19(tmp_path):
-    from tbot.vision.clutter import StaticFilter
-    from tbot.vision.detector import ClayDetector
-    from tbot.vision.tracker3d import CartesianClayTracker
-    from tbot.vision.tracker_motion import MotionTracker
+    from trueshot.vision.clutter import StaticFilter
+    from trueshot.vision.detector import ClayDetector
+    from trueshot.vision.tracker3d import CartesianClayTracker
+    from trueshot.vision.tracker_motion import MotionTracker
 
     cfg, calib = _cfg(tmp_path, "legacy")
     pipe, _ = _synthetic_pipe(cfg, calib, "no_clay", armed=False)
@@ -113,8 +113,8 @@ def test_an_unknown_engine_is_a_config_error_at_start(tmp_path):
 @pytest.mark.parametrize("scenario", ["skeet_crossing", "skeet_outgoing", "skeet_incoming"])
 def test_a_clay_is_tracked_and_shot_at_in_a_dry_run(tmp_path, scenario):
     """Crossing, going away and incoming: a track on the clay (its detections match the truth), and the solver
-    reaches a fire decision. The P(hit) bar is lowered: this is the integration, `tbot sim` scores accuracy."""
-    from tbot.tools.sim_eval import evaluate_run
+    reaches a fire decision. The P(hit) bar is lowered: this is the integration, `trueshot sim` scores accuracy."""
+    from trueshot.tools.sim_eval import evaluate_run
 
     cfg, calib = _cfg(tmp_path)
     cfg.camera.fps = 50.0
@@ -152,7 +152,7 @@ def test_no_clay_no_track_and_nothing_fires(tmp_path):
 
 
 def test_not_armed_never_fires(tmp_path):
-    from tbot.tools.sim_eval import evaluate_run
+    from trueshot.tools.sim_eval import evaluate_run
 
     cfg, calib = _cfg(tmp_path)
     cfg.camera.fps = 50.0
@@ -211,7 +211,7 @@ def test_a_detector_that_raises_costs_the_frame_not_the_loop(tmp_path, caplog):
         real_reset()
 
     pipe.detector.detect, pipe.detector.reset = detect, reset
-    with caplog.at_level(logging.ERROR, logger="tbot.run"):
+    with caplog.at_level(logging.ERROR, logger="trueshot.run"):
         tel = _run(pipe, max_frames=12)
     assert len(tel) == 12, "the loop went on"
     assert tel[4]["n_detections"] == 0 and tel[4]["vision"]["errors"] == 1 and tel[5]["vision"]["errors"] == 2
@@ -275,13 +275,13 @@ def test_a_rebased_stabilised_plane_resets_the_motion_tracker(tmp_path):
 
 
 def test_detection_in_process_is_not_used_by_the_motion_engine(tmp_path, caplog):
-    from tbot.camera.synthetic import SyntheticSource
-    from tbot.vision.handover import SensorDetector
+    from trueshot.camera.synthetic import SyntheticSource
+    from trueshot.vision.handover import SensorDetector
 
     cfg, calib = _cfg(tmp_path)
     source = SyntheticSource(cfg, calib, scenario="no_clay", seed=1)
     source.detects = True             # as a sensor process that detects would say
-    with caplog.at_level(logging.WARNING, logger="tbot.run"):
+    with caplog.at_level(logging.WARNING, logger="trueshot.run"):
         pipe = Pipeline(cfg, calib, source)
     try:
         assert pipe._remote is False
@@ -297,7 +297,7 @@ def test_detection_in_process_is_not_used_by_the_motion_engine(tmp_path, caplog)
 # ----------------------------------------------------------------------------------------------- recorded press
 @pytest.fixture(scope="module")
 def press_runs():
-    from tbot.tools.rescore import rerun
+    from trueshot.tools.rescore import rerun
 
     if not PRESS.is_dir():
         pytest.skip("range-day press not in this checkout")

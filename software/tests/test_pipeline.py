@@ -11,11 +11,11 @@ import urllib.request
 import numpy as np
 import pytest
 
-from tbot.app import overlay
-from tbot.app.run import Pipeline
-from tbot.app.stream import DebugServer
-from tbot.config import load_calibration, load_config
-from tbot.types import Detection, FireDecision, MonotonicClock, Frame, Track
+from trueshot.app import overlay
+from trueshot.app.run import Pipeline
+from trueshot.app.stream import DebugServer
+from trueshot.config import load_calibration, load_config
+from trueshot.types import Detection, FireDecision, MonotonicClock, Frame, Track
 
 WATCHDOG_MS = 60.0
 # the pipeline requirements below hold for both vision front ends (vision.engine)
@@ -108,7 +108,7 @@ class StallingSource:
 # --------------------------------------------------------------------------------------------- sim
 @ENGINES
 def test_fire_path_commands_the_actuator_once_per_press(engine, tmp_path):
-    """End-to-end fire path, independent of tracking ACCURACY (vision quality is benchmarked by `tbot sim`).
+    """End-to-end fire path, independent of tracking ACCURACY (vision quality is benchmarked by `trueshot sim`).
 
     The probability gate is lowered to 0.05 so the solver reaches a fire decision whatever the current
     tracker/detector accuracy is; what is asserted here is the integration: one press at ONE clay -> exactly
@@ -116,7 +116,7 @@ def test_fire_path_commands_the_actuator_once_per_press(engine, tmp_path):
     was shot at is never engaged again), only while armed, after the track is confirmed, and with a
     complete shot record.
     """
-    from tbot.tools.sim_eval import evaluate_run
+    from trueshot.tools.sim_eval import evaluate_run
 
     cfg, calib = base_cfg(tmp_path, engine)
     cfg.camera.fps = 50.0
@@ -142,7 +142,7 @@ def test_fire_path_commands_the_actuator_once_per_press(engine, tmp_path):
 
 @ENGINES
 def test_no_clay_scenario_never_fires(engine, tmp_path):
-    from tbot.tools.sim_eval import evaluate_run
+    from trueshot.tools.sim_eval import evaluate_run
 
     cfg, calib = base_cfg(tmp_path, engine)
     cfg.camera.fps = 30.0
@@ -155,7 +155,7 @@ def test_no_clay_scenario_never_fires(engine, tmp_path):
 
 @ENGINES
 def test_interlock_open_blocks_fire_but_still_decides(engine, tmp_path):
-    from tbot.tools.sim_eval import evaluate_run
+    from trueshot.tools.sim_eval import evaluate_run
 
     cfg, calib = base_cfg(tmp_path, engine)
     cfg.camera.fps = 50.0
@@ -170,8 +170,8 @@ def test_interlock_open_blocks_fire_but_still_decides(engine, tmp_path):
 
 @ENGINES
 def test_dry_run_never_commands_the_actuator(engine, tmp_path):
-    from tbot.camera.synthetic import SyntheticSource
-    from tbot.hw.gpio import open_gpio
+    from trueshot.camera.synthetic import SyntheticSource
+    from trueshot.hw.gpio import open_gpio
 
     cfg, calib = base_cfg(tmp_path, engine)
     cfg.camera.fps = 50.0
@@ -261,7 +261,7 @@ def test_shot_box_is_on_disk_at_the_command_and_off_without_a_log_file(tmp_path,
     finally:
         pipe.close()
 
-    monkeypatch.setenv("TBOT_LOG_FILE", str(tmp_path / "logs" / "run.log"))
+    monkeypatch.setenv("TRUESHOT_LOG_FILE", str(tmp_path / "logs" / "run.log"))
     source = StallingSource(n_frames=2)
     pipe = Pipeline(cfg, calib, source)
     try:
@@ -271,7 +271,7 @@ def test_shot_box_is_on_disk_at_the_command_and_off_without_a_log_file(tmp_path,
 
 
 def test_exposure_out_of_range_is_in_the_telemetry_and_warned_once(tmp_path, caplog):
-    from tbot.camera.autoexposure import AeStatus
+    from trueshot.camera.autoexposure import AeStatus
 
     cfg, calib = base_cfg(tmp_path)
     source = StallingSource(n_frames=2)
@@ -425,8 +425,8 @@ def test_overlay_draw_skips_unprojectable_directions():
 def test_no_shot_while_the_imu_stream_is_stopped(engine, tmp_path):
     """An IMU that stops delivering (I2C fault, sensor process being replaced) freezes the attitude and the
     swing the solver extrapolates: the pipeline must refuse to fire rather than shoot on stale motion."""
-    from tbot.camera.synthetic import SyntheticSource
-    from tbot.hw.gpio import open_gpio
+    from trueshot.camera.synthetic import SyntheticSource
+    from trueshot.hw.gpio import open_gpio
 
     cfg, calib = base_cfg(tmp_path, engine)
     cfg.camera.fps = 50.0

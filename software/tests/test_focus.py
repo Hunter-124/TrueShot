@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 import pytest
 
-from tbot.tools.focus import measure
+from trueshot.tools.focus import measure
 
 
 def test_blur_reduces_sharpness_in_centre_and_quadrants():

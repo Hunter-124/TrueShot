@@ -69,14 +69,14 @@ The solver's age gate is `vision.track.fire_min_age_ms` (120 ms) under this fron
 `fire.min_track_age_ms` (200 ms): that one gives the single-frame detector's scenery filter time to call a speck
 scenery, and a track here is born from a path already.
 
-The detector's hot loops are C (`_measure.c`, `tbot_motion_*`), a statement-for-statement port of the integer
+The detector's hot loops are C (`_measure.c`, `trueshot_motion_*`), a statement-for-statement port of the integer
 NumPy reference in `motion.py`; `tests/test_native_motion.py` holds them equal bit for bit.
 
 ## Results
 
 68 presses recorded on the gun from 2026-11-17 to 2026-11-20 (the range, the yard, a bench; 218 armed
-seconds), through the whole pipeline as `tbot rescore` runs it, with 202 virtual clays composited into them
-(three runs of each press, one clay each: `tbot vbench inject`, seed 1) and as recorded (`tbot vbench clean`).
+seconds), through the whole pipeline as `trueshot rescore` runs it, with 202 virtual clays composited into them
+(three runs of each press, one clay each: `trueshot vbench inject`, seed 1) and as recorded (`trueshot vbench clean`).
 Old = the software of 2026-11-19 (`vision.engine=legacy`), new = this front end as shipped on 2026-11-20, now =
 with the births and the age gate of 2026-11-21 (strong lone paths born at 4 detections, the solver's age gate
 120 ms; the detector is unchanged).
@@ -143,13 +143,13 @@ median and 13.7 ms at the 95th percentile on a recorded press with its IMU (regi
 3.8, pyramid 1.2, components and measurement 0.6), measured while the gun's own service ran beside it; the
 tracker 0.6 ms, the solver 0.4 ms. Live on the gun (idle, in the dark) the telemetry shows 10 to 17 ms for
 detection. The front end of 2026-11-19 was budgeted at 22 ms a frame with a target in view (`sim.process_ms`)
-and logged 11 to 12 ms idle. `tbot bench` gives the detector no attitude, which is the slower search without
+and logged 11 to 12 ms idle. `trueshot bench` gives the detector no attitude, which is the slower search without
 an IMU: it reads 22 ms for detection on the same Pi and is not the gun's number.
 
-Replayed on the Pi itself (`tbot rescore`), the hit of 2026-11-19 16:02:43 is one shot on track #1, scored a
+Replayed on the Pi itself (`trueshot rescore`), the hit of 2026-11-19 16:02:43 is one shot on track #1, scored a
 hit (0.35 deg against a 0.75 deg pattern); the old front end hits it too, on track #357 of that press.
 
-The simulator (`tbot sim`, a clean synthetic sky, the gun's lens, 10 runs) is the old detector's best case and
+The simulator (`trueshot sim`, a clean synthetic sky, the gun's lens, 10 runs) is the old detector's best case and
 says less: 8 shots / 5 hits old, 7 / 3 new.
 
 ### Backyard tennis balls, 2026-11-21: big near targets
@@ -166,7 +166,7 @@ was in view. Two causes, neither a threshold to turn down:
   cells as in radar CFAR): scenery around a target still raises its bar, the target no longer does. Up to 32 px
   everything passes, 40 px 80-90 %. At the grid border (2 cells) the whole box is kept: scenery coming into view
   there (a horizon's end under an uncorrected gyro bias) must keep raising its own bar
-  (`tests/test_motion_register.py`). Python and C (`tbot_motion_threshold`, `TBOT_MOTION_ABI` 5) agree bit for bit.
+  (`tests/test_motion_register.py`). Python and C (`trueshot_motion_threshold`, `TRUESHOT_MOTION_ABI` 5) agree bit for bit.
 - **Paths were judged to the pixel whatever their size.** The ball, half hidden by branches and seen only where
   it moved, scattered 5-8 px about its path, against `init_gate_px` 4 and `init_max_rms_px` 1.5; with the gun
   held still it was detected 12 and 13 frames running and never became a track (press 102513).
@@ -175,7 +175,7 @@ was in view. Two causes, neither a threshold to turn down:
   about 5 px across up, nothing for a far clay.
 
 Ball tracked on 30 -> 47 % of its frames in view, detected on 541 -> 630 of them (held still, press 102513:
-8 -> 17 frames). On the 94 labelled presses of 2026-11-17 to 20 with 3 virtual clays each (`tbot vbench`, seed
+8 -> 17 frames). On the 94 labelled presses of 2026-11-17 to 20 with 3 virtual clays each (`trueshot vbench`, seed
 1; 55 presses held long enough): virtual clay detected 58.0 -> 58.6 % of its frames (over 16 px 73 -> 77 %),
 median time to a track 140 -> 130 ms, the solver on the clay 21.0 -> 22.9 % of its frames, false tracks 0.39 ->
 0.58 a second, most of them on the unlabelled ball and thrower of the yard presses (range presses alone 0.23 ->
@@ -216,28 +216,28 @@ lag A (an incoming target cancelling itself): no frame more on the ball once the
   (`vision.scale = 1` sees them, at 3 to 4 times the processing time).
 - A dark clay in front of dark trees is seen in a quarter of its frames (the old front end: the same). Sunlit
   clays in front of trees are bright in this camera and are the easy case.
-- `tbot hitl` (the monitor bench) runs the single-frame front end whatever `vision.engine` says: its targets
+- `trueshot hitl` (the monitor bench) runs the single-frame front end whatever `vision.engine` says: its targets
   stand still on a screen. It still measures the geometry, the latencies and the arming chain; it does not
   exercise this front end.
 
 ## Checking it
 
 ```
-tbot vbench inject --presses DIR --clays-per-press 3 --seed 1 --set vision.engine=motion --out new.json
-tbot vbench clean  --presses DIR --set vision.engine=motion --out new_clean.json
-tbot vbench compare old.json new.json
+trueshot vbench inject --presses DIR --clays-per-press 3 --seed 1 --set vision.engine=motion --out new.json
+trueshot vbench clean  --presses DIR --set vision.engine=motion --out new_clean.json
+trueshot vbench compare old.json new.json
 ```
 
-`inject` composites virtual clays (the trajectories of `tbot vclay`, drawn through the lens model with the
-recorded exposure, noise and blur) into recorded presses and runs the whole pipeline on them as `tbot rescore`
+`inject` composites virtual clays (the trajectories of `trueshot vclay`, drawn through the lens model with the
+recorded exposure, noise and blur) into recorded presses and runs the whole pipeline on them as `trueshot rescore`
 does, so the truth is exact: recall by size, background and polarity, scenery detections, false tracks, time to
 a track, what the solver aimed at, shots and hits. `clean` runs the footage as recorded. Real movers in the
-footage are taken from `bench_data/truth/<press>.json` (written by `python -m tbot.bench.oracle`, counted only
+footage are taken from `bench_data/truth/<press>.json` (written by `python -m trueshot.bench.oracle`, counted only
 when a person has reviewed the file); a real clay in footage nobody has reviewed counts as "false", so every
 "false fire" has to be looked at before it is believed.
 
-`tbot rescore PRESS --set vision.engine=legacy|motion`, `tbot clip PRESS --detail clean|debug` and
-`python -m tbot.vision.motion PRESS --sheet OUT.png` show one press.
+`trueshot rescore PRESS --set vision.engine=legacy|motion`, `trueshot clip PRESS --detail clean|debug` and
+`python -m trueshot.vision.motion PRESS --sheet OUT.png` show one press.
 
 ## Configuration
 

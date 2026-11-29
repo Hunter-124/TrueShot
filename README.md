@@ -1,6 +1,6 @@
-# TBOT
+# TrueShot
 
-**A shotgun that decides when to pull its own trigger.** A camera under the barrel finds the clay, a tracker
+**A computer vision assisted fire control solution.** A camera under the barrel finds the clay, a tracker
 predicts where it will be when the shot arrives, and a servo presses the trigger at the instant the two line up.
 The shooter only swings the gun and holds a button.
 
@@ -28,7 +28,7 @@ the IMU 70 ms later.*
 
 Hitting a crossing clay is a timing problem. The target moves about 20 m/s, the shot takes around 80 ms to get
 there, and the trigger mechanism needs 160 ms to respond. A human solves it by swinging through the target and
-learning when to pull. TBOT solves it by measuring: where the clay is, how the gun is moving, how long every
+learning when to pull. TrueShot solves it by measuring: where the clay is, how the gun is moving, how long every
 delay in the chain takes, and then firing at the moment the predicted shot cloud covers the predicted clay.
 
 ```mermaid
@@ -71,7 +71,7 @@ First live day, 2026-11-17 ([full data and analysis](software/field_data/2026-11
 
 ![The gun camera's frame at shot arrival: green circle is the pattern, yellow cross is the clay](docs/media/shot_scored.png)
 
-*The gun camera's own view at the moment the shot arrived, drawn by `tbot score`. Circle: where the pattern
+*The gun camera's own view at the moment the shot arrived, drawn by `trueshot score`. Circle: where the pattern
 went. Cross: where the clay was. This shot at 27.8 m missed centre by 0.62° against a 0.75° pattern, and broke
 the clay.*
 
@@ -108,7 +108,7 @@ The Pi kept losing power: at least 6 boots in three minutes, with no crash or sh
   P(hit) reaches 0.9.
 - A ready light on GPIO26 shows whether the gun is armed and live.
 - No shot at a target first seen less than 200 ms ago, so the gun stops shooting scenery the swing passes over.
-- `tbot find-break` finds the trigger's break point on the IMU. That afternoon the break had moved by one spline
+- `trueshot find-break` finds the trigger's break point on the IMU. That afternoon the break had moved by one spline
   tooth, and the pre-travel was tripping the hammer.
 
 **Afternoon.** Hunter's verdict: *somewhat successful*. The Pi kept 5 presses from the range. Most shots took the
@@ -211,7 +211,7 @@ with its own procedure and uncertainty ([CALIBRATION.md](software/docs/CALIBRATI
 
 ### Simulation and bench testing
 
-- **Closed-loop simulator.** `tbot sim` flies synthetic skeet and trap targets with gravity and drag, renders
+- **Closed-loop simulator.** `trueshot sim` flies synthetic skeet and trap targets with gravity and drag, renders
   them through the calibrated camera model with motion blur and noise, swings a simulated shooter, and judges
   each shot against ground truth.
 - **Monitor in the loop.** The gun's camera watches a screen showing a moving target while the real servo fires
@@ -276,7 +276,7 @@ makes the actuator safe. All bench work is done with the gun unloaded.
 | `cad/archive/` | Superseded parts kept for reference |
 | `cad/export/` | STEP and STL of every part and the assembly |
 | `cad/print/` | Slicer settings and G-code for an Ender 3 |
-| `software/` | The `tbot` Python package, tests, calibration data, field data, Pi provisioning |
+| `software/` | The `trueshot` Python package, tests, calibration data, field data, Pi provisioning |
 | `docs/media/` | Photos, CAD renders and range GIFs used in this file |
 
 Units are millimetres. Gun frame: +X toward the muzzle, +Y gun-left, +Z up, origin at the trigger face.
@@ -290,15 +290,15 @@ cd software
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e '.[laptop,test]'
 python3 -m pytest
-tbot sim
-tbot run --source synthetic --sim-armed --stream --port 8080
+trueshot sim
+trueshot run --source synthetic --sim-armed --stream --port 8080
 ```
 
 Then open `http://localhost:8080` to watch the detector, tracker and solver work on a synthetic clay. To replay
 a real press from the range:
 
 ```bash
-tbot run --source replay:field_data/2026-11-17-range/presses/20261117-104806-press --record off --set gpio.backend=sim --sim-armed --set actuator.type=sim
+trueshot run --source replay:field_data/2026-11-17-range/presses/20261117-104806-press --record off --set gpio.backend=sim --sim-armed --set actuator.type=sim
 ```
 
 The raw frames are stored with Git LFS.

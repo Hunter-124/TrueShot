@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# Range-day control of the TrueShot pipeline on the Pi.
+#   trueshotctl install        install the systemd unit (once; needs sudo)
+#   trueshotctl start [dry]    start in DRY RUN: decisions are logged and recorded, the servo is never driven
+#   trueshotctl start live     start LIVE: the servo pulls the trigger while the arming button is held
+#   trueshotctl start test     DRY RUN that fires on paper at ANY moving target it tracks (birds, a plane);
+#                          score the presses afterwards with: trueshot score sessions/<name> --image
+#   trueshotctl stop           stop (frees the camera for calibration tools)
+#   trueshotctl status         mode, health, last lines of the log
+#   trueshotctl log            follow the log
+#   trueshotctl boot on|off    start at power-up, or not (in dry run unless a boot mode says otherwise)
+#   trueshotctl boot live      FIELD MODE: start at power-up and come up LIVE after every power cycle, until
+#                          `trueshotctl boot dry`. For a day at the range without a laptop.
+#   trueshotctl boot dry|test  power-up mode back to dry run (or the paper-fire test mode)
+#   trueshotctl clean          delete the recorded presses under sessions/ (asks first)
+#   trueshotctl preflight      go / no-go checks (trueshot doctor + hardware check when the camera is free)
+#   trueshotctl camera on|off  CAMERA MODE: the arming button saves stills to snaps/ (no trigger), also at power-up
+#   trueshotctl console [on|off|restart|status]   the TrueShot Console web app on port 80 (on by default after install)
+set -euo pipefail
+unit=trueshot-run.service
+cam_unit=trueshot-camera.service
+console_unit=trueshot-console.service
+here="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd)"
+trueshot="${TRUESHOT_BIN:-$HOME/trueshot-venv/bin/trueshot}"
+cmd=${1:-status}
+case "$cmd" in
+    install)
+        sudo install -m 644 "$here/pi/systemd/$unit" /etc/systemd/system/$unit
+        sudo install -m 644 "$here/pi/systemd/$cam_unit" /etc/systemd/system/$cam_unit
+        sudo install -m 644 "$here/pi/systemd/$console_unit" /etc/systemd/system/$console_unit
+        sudo systemctl daemon-reload
+        chmod +x "$here/scripts/trueshot-run.sh" "$here/scripts/trueshotctl"
+        sudo ln -sf "$here/scripts/trueshotctl" /usr/local/bin/trueshotctl
+        sudo systemctl enable $console_unit > /dev/null 2>&1
+        sudo systemctl restart $console_unit
+        echo "installed $unit (not enabled at boot: trueshotctl boot on)"
+        echo "TrueShot Console running at power-up: http://$(hostname -I | awk '{print $1}')/"
+        ;;
+    start)
+        mode=${2:-dry}
+        [[ $mode == dry || $mode == live || $mode == test ]] || { echo "usage: trueshotctl start [dry|live|test]" >&2; exit 2; }
+        if [[ $mode == live ]]; then
+            echo "LIVE: the servo will pull the trigger whenever the arming button is held and the solver fires."
+            echo "Muzzle downrange, range hot, everyone behind the line."
+            if [[ ${TRUESHOT_YES:-} != 1 ]]; then
+                read -r -p "Type LIVE to continue: " answer
+                [[ $answer == LIVE ]] || { echo "not started"; exit 1; }
+            fi
+        fi
+        sudo mkdir -p /run/trueshot
+        echo "$mode" | sudo tee /run/trueshot/mode > /dev/null
+        sudo systemctl restart $unit
+        sleep 4
+        "$0" status
+        ;;
+    stop)
+        sudo systemctl stop $unit
+        echo dry | sudo tee /run/trueshot/mode > /dev/null 2>&1 || true
+        echo "stopped (camera free; next start defaults to dry run)"
+        ;;
+    status)
+        boot_mode=$(cat /etc/trueshot/boot-mode 2>/dev/null || echo dry)
+        mode=$(cat /run/trueshot/mode 2>/dev/null || echo "$boot_mode")
+        state=$(systemctl is-active $unit 2>/dev/null || true)
+        echo "service: $state   mode: $mode   boot: $(systemctl is-enabled $unit 2>/dev/null | head -1), comes up in $boot_mode"
+        echo "pi: $(vcgencmd measure_temp 2>/dev/null)  $(vcgencmd get_throttled 2>/dev/null)   disk free: $(df -h --output=avail "$here" | tail -1 | tr -d ' ')"
+        ip=$(hostname -I | awk '{print $1}')
+        echo "sessions: $(find "$here/sessions" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)   stream: http://$ip:8080/   recorded presses: http://$ip:8080/clips"
+        [[ $state == active ]] && journalctl -u $unit -n 8 --no-pager -o cat
+        ;;
+    log) exec journalctl -u $unit -f -o cat ;;
+    boot)
+        case ${2:-} in
+            on) sudo systemctl enable $unit
+                echo "starts at power-up, in: $(cat /etc/trueshot/boot-mode 2>/dev/null || echo dry)" ;;
+            off) sudo systemctl disable $unit ;;
+            live)
+                echo "FIELD MODE: from now on the gun comes up LIVE at every power-up, with nobody typing anything:"
+                echo "the servo pulls the trigger whenever the arming button is held and the solver fires."
+                echo "It stays that way until: trueshotctl boot dry"
+                if [[ ${TRUESHOT_YES:-} != 1 ]]; then
+                    read -r -p "Type LIVE to continue: " answer
+                    [[ $answer == LIVE ]] || { echo "not changed"; exit 1; }
+                fi
+                sudo mkdir -p /etc/trueshot
+                echo live | sudo tee /etc/trueshot/boot-mode > /dev/null
+                sync
+                sudo systemctl enable $unit
+                echo "power-up mode: live (this run is not changed: trueshotctl start live)"
+                ;;
+            dry|test)
+                sudo mkdir -p /etc/trueshot
+                echo "$2" | sudo tee /etc/trueshot/boot-mode > /dev/null
+                sync
+                echo "power-up mode: $2"
+                ;;
+            *) echo "usage: trueshotctl boot on|off|live|dry|test" >&2; exit 2 ;;
+        esac
+        ;;
+    clean)
+        n=$(find "$here/sessions" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)
+        echo "$n recorded presses, $(du -sh "$here/sessions" 2>/dev/null | cut -f1) under $here/sessions"
+        if [[ ${TRUESHOT_YES:-} != 1 ]]; then
+            read -r -p "Delete them all? Type DELETE: " answer
+            [[ $answer == DELETE ]] || { echo "nothing deleted"; exit 1; }
+        fi
+        find "$here/sessions" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        sync
+        echo "deleted; disk free: $(df -h --output=avail "$here" | tail -1 | tr -d ' ')"
+        ;;
+    camera)
+        case ${2:-} in
+            on)
+                [[ -f /etc/systemd/system/$cam_unit ]] || "$0" install
+                sudo systemctl disable --now $unit 2>/dev/null || true
+                pkill -f "[t]rueshot-venv/bin/trueshot (focus|calib-|snap)" 2>/dev/null || true
+                sleep 2
+                sudo systemctl enable --now $cam_unit
+                sleep 6
+                echo "CAMERA MODE on, also at every power-up: press the arming button to save a still to $here/snaps/"
+                echo "(the trigger servo is not used in this mode; trueshotctl camera off to leave it)"
+                journalctl -u $cam_unit -n 3 --no-pager -o cat
+                ;;
+            off) sudo systemctl disable --now $cam_unit; echo "camera mode off (camera free)" ;;
+            *) echo "usage: trueshotctl camera on|off" >&2; exit 2 ;;
+        esac
+        ;;
+    preflight)
+        cd "$here"
+        "$trueshot" doctor || true
+        if systemctl is-active -q $unit; then
+            echo; echo "hardware check skipped: the service holds the camera (trueshotctl stop first)"
+        else
+            echo; "$trueshot" hwcheck --help > /dev/null 2>&1 && "$trueshot" hwcheck || true
+        fi
+        ;;
+    console)
+        case ${2:-status} in
+            on) sudo systemctl enable --now $console_unit ;;
+            off) sudo systemctl disable --now $console_unit ;;
+            restart) sudo systemctl restart $console_unit ;;
+            status) ;;
+            *) echo "usage: trueshotctl console [on|off|restart|status]" >&2; exit 2 ;;
+        esac
+        echo "console: $(systemctl is-active $console_unit 2>/dev/null || true), at power-up: $(systemctl is-enabled $console_unit 2>/dev/null || true)   http://$(hostname -I | awk '{print $1}')/"
+        ;;
+    *) sed -n '2,18p' "$0"; exit 2 ;;
+esac

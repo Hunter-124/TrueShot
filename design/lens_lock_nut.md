@@ -84,7 +84,7 @@ X 531.7): no interference, tightest gap 0.30.
    the camera. Run it up near the head. If it starts hard,
    work it back and forth a turn at a time; the metal thread cleans up the plastic one.
 2. Clamp nut: start the M2 screw in the ear a few turns, not tight.
-3. Screw the lens back into the holder and focus (`tbot focus`).
+3. Screw the lens back into the holder and focus (`trueshot focus`).
 4. Hold the lens by its head and run the nut down until the nose seats on the holder face. Tighten it finger
    tight against the holder while holding the lens, and check the focus did not move.
 5. Clamp nut: tighten the pinch screw until the slit visibly closes a little and the nut no longer turns by

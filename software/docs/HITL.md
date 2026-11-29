@@ -42,7 +42,7 @@ to rig-clock arrivals. In simulation these components are simulated, but process
 ## Bench setup
 
 1. Complete the applicable steps in [CALIBRATION.md](CALIBRATION.md), especially intrinsics, boresight,
-   detector and `tbot latency-camera` timestamp offset. Aim the camera and bore line at a flat monitor roughly
+   detector and `trueshot latency-camera` timestamp offset. Aim the camera and bore line at a flat monitor roughly
    1–2 m away; the camera should see most of the screen. Aim the bore toward the side where sweep targets
    exit to give them a long runway. Clamp the rig securely and keep camera, gun and monitor fixed after fitting
    geometry. The bore point at the chosen virtual range must be on screen.
@@ -65,21 +65,21 @@ to rig-clock arrivals. In simulation these components are simulated, but process
 Run these from `software/`. First check the simulated bench without hardware:
 
 ```bash
-python3 -m tbot.cli hitl run --sim --live --trials 4 --display-trials 16 --out /tmp/hitl-doc2
+python3 -m trueshot.cli hitl run --sim --live --trials 4 --display-trials 16 --out /tmp/hitl-doc2
 ```
 
 For the real rig, start the dry run, then open the printed URL on the monitor and click **Start** for
 fullscreen. The rig waits for the page; leave it visible and unobscured.
 
 ```bash
-python3 -m tbot.cli hitl run
+python3 -m trueshot.cli hitl run
 ```
 
 For a live measurement, connect the microphone to the rig, check the gun is **unloaded**, and hold and
 release the arming button as prompted. Replace the example ALSA device and distance with your own:
 
 ```bash
-python3 -m tbot.cli hitl run --live --mic plughw:1,0 --mic-distance-m 0.3
+python3 -m trueshot.cli hitl run --live --mic plughw:1,0 --mic-distance-m 0.3
 ```
 
 Both commands print the run directory and the path to its self-contained `report.html`; open that file in a
@@ -89,11 +89,11 @@ browser (copy it to the laptop first if necessary). For the simulated run, for e
 xdg-open /tmp/hitl-doc2/report.html
 ```
 
-Use `python3 -m tbot.cli hitl mics` to list devices. Calibrate `--mic-latency-ms` as below before treating mic
+Use `python3 -m trueshot.cli hitl mics` to list devices. Calibrate `--mic-latency-ms` as below before treating mic
 timing as absolute; `--break-sense` can be used alone or alongside `--mic`. The default tests are
 `geometry,display,flash,sweep`; add `detect` with `--tests geometry,display,flash,sweep,detect`. Reuse saved
 geometry only while the setup is unchanged, for example with `--tests flash,sweep`. Use `--no-write` to leave
-`calib/hitl.json` unchanged; simulation never writes calibration. `python3 -m tbot.cli hitl analyze RUN_DIR`
+`calib/hitl.json` unchanged; simulation never writes calibration. `python3 -m trueshot.cli hitl analyze RUN_DIR`
 regenerates the reports. Use `hitl run -h`, `hitl analyze -h`, and `hitl mics -h` for complete flag lists.
 
 ## Tests and criteria
@@ -164,11 +164,11 @@ The raw/report JSON also contains draw→command and draw→break when available
 all rows. `draw → click` and `draw → break` do not depend on camera timestamps, though they still depend on
 page sync and, for click, mic calibration. Splitting draw→click into display and photon→click **does** depend
 on camera timestamp offset: a camera timestamp error appears in the display latency and shifts the split.
-Measure the offset with `tbot latency-camera` before interpreting absolute photon-based intervals.
+Measure the offset with `trueshot latency-camera` before interpreting absolute photon-based intervals.
 
 ## Microphone and break timing
 
-`tbot hitl mics` lists ALSA devices (`arecord`, from `alsa-utils`); `--device` also performs a level check.
+`trueshot hitl mics` lists ALSA devices (`arecord`, from `alsa-utils`); `--device` also performs a level check.
 Capture is mono 48 kHz signed PCM. The sample clock fit uses the lower envelope of chunk arrival times to
 estimate rate/drift and map sample indices to rig monotonic time. It does not remove fixed capture latency.
 The onset detector finds a strong high-frequency transient relative to the pre-command noise floor; inspect the
@@ -262,9 +262,9 @@ PASS  sweep virtual hits: 4/4 (a matched latency model must hit nearly all)
 | Page never connects or draws | Open the printed rig URL on the monitor, click Start, keep the tab visible; check Ethernet, port and firewall. |
 | Marker missing / geometry RMS high | Camera sees most of screen, bore on screen, steady focus, correct intrinsics and detector polarity/contrast; avoid glare, clipping and bezel. Rerun geometry after movement. |
 | No display partial frames / implausible delay | Enable runtime exposure switching, increase display exposure toward a frame period, reduce gain to avoid saturation, check sync RTT and camera timestamp offset. |
-| No flash or sweep decision | Check detector, tracker, bore and virtual range; inspect per-trial reasons and skipped frames. Use `tbot explain --source replay:sessions/your-session` on a suitable recorded session, or a synthetic scenario, to inspect the funnel, reasons and sigma budget; it is not a direct HITL report analyser. For sweep, check runway and lower speed. |
+| No flash or sweep decision | Check detector, tracker, bore and virtual range; inspect per-trial reasons and skipped frames. Use `trueshot explain --source replay:sessions/your-session` on a suitable recorded session, or a synthetic scenario, to inspect the funnel, reasons and sigma budget; it is not a direct HITL report analyser. For sweep, check runway and lower speed. |
 | No break edge | Check contact closes to GND at actual break, configured GPIO, fixture and actuator direction; gun unloaded and arming held. |
-| No or wrong click | Check `tbot hitl mics`, device and level, acoustic distance, capture latency, WAV and overruns; remove other impacts. |
+| No or wrong click | Check `trueshot hitl mics`, device and level, acoustic distance, capture latency, WAV and overruns; remove other impacts. |
 | Reused results no longer match | Refit geometry after moving camera/monitor or changing intrinsics/resolution; rerun display after refresh, monitor, exposure or timing changes. |
 
 ## Next: IMU verification
@@ -274,7 +274,7 @@ accelerometer bias/scale and gravity response; camera–IMU time offset; attitud
 during representative swings up to roughly 200 deg/s [INFERENCE: target test envelope, not a measured rig
 limit]. The static monitor bench alone does not validate dynamic gun attitude or a real clay trajectory.
 
-1. **No new hardware:** repeat static bias and guided axis prompts already in `tbot calib-imu`; compare warm-up
+1. **No new hardware:** repeat static bias and guided axis prompts already in `trueshot calib-imu`; compare warm-up
    and repeatability. Put a static high-texture pattern on the monitor, rotate the camera by hand, and extend
    `calib-imu sync`'s existing optical-flow/gyro cross-correlation to compare optical rotation and gyro scale
    as well as time offset. This monitor-pattern measurement is a proposed extension, not an existing HITL test.

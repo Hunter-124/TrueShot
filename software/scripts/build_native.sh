@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Build the detector's native measurement kernel: tbot/vision/_measure.c -> _measure.so (.dll on Windows,
-# .dylib on macOS), next to the C file, where tbot/vision/_native.py looks for it.
+# Build the detector's native measurement kernel: trueshot/vision/_measure.c -> _measure.so (.dll on Windows,
+# .dylib on macOS), next to the C file, where trueshot/vision/_native.py looks for it.
 #
 #   ./scripts/build_native.sh            # uses $CC, else cc, gcc or clang, whichever is found first
 #
-# The kernel is optional: without it (or with TBOT_NATIVE=0, or detector.native = false) the detector runs
+# The kernel is optional: without it (or with TRUESHOT_NATIVE=0, or detector.native = false) the detector runs
 # its Python loop and gives the same detections, more slowly. The binary is not committed: build it on the
 # machine that runs it (pi_setup.sh does).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-SRC="${SCRIPT_DIR}/../tbot/vision/_measure.c"
+SRC="${SCRIPT_DIR}/../trueshot/vision/_measure.c"
 [[ -f ${SRC} ]] || { echo "build_native: ${SRC} not found" >&2; exit 1; }
 
 CC_BIN="${CC:-}"
@@ -29,9 +29,9 @@ fi
 # 4x4 box mean 1.8 ms at -O2, 0.2 at -O3). No -ffast-math: results must not depend on the optimiser.
 # One C file, so there is nothing for link-time optimisation to join (-flto measured: no change).
 FLAGS=(-O3 -shared -ffp-contract=off -Wall -Wextra)
-# Tuned for the processor it is built on (the library is never copied between machines). TBOT_NATIVE_CPU=0
+# Tuned for the processor it is built on (the library is never copied between machines). TRUESHOT_NATIVE_CPU=0
 # builds for the generic one.
-if [[ ${TBOT_NATIVE_CPU:-1} != 0 ]]; then
+if [[ ${TRUESHOT_NATIVE_CPU:-1} != 0 ]]; then
 	case "$(uname -m)" in
 	aarch64 | arm64 | armv7l) CPU_FLAG=-mcpu=native ;;
 	x86_64 | amd64) CPU_FLAG=-march=native ;;

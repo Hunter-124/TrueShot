@@ -7,15 +7,15 @@ import time
 
 import pytest
 
-from tbot.config import load_config
-from tbot.hw import gpio as gpio_mod
-from tbot.hw.actuator import (MAX_PRELOAD_FRAC, NoneActuator, Pq12Actuator, ServoActuator, SimActuator,
+from trueshot.config import load_config
+from trueshot.hw import gpio as gpio_mod
+from trueshot.hw.actuator import (MAX_PRELOAD_FRAC, NoneActuator, Pq12Actuator, ServoActuator, SimActuator,
                               make_actuator, preload_pulse_us)
-from tbot.hw.arming import ArmingSwitch
+from trueshot.hw.arming import ArmingSwitch
 from pathlib import Path
 
-from tbot.hw.gpio import HardwarePwm, SimGpio, SimPwm, open_gpio
-from tbot.tools import latency_actuator
+from trueshot.hw.gpio import HardwarePwm, SimGpio, SimPwm, open_gpio
+from trueshot.tools import latency_actuator
 
 DEBOUNCE_MS = 20.0
 
@@ -290,7 +290,7 @@ def test_servo_fire_from_pre_travel_restarts_the_pwm_frame_but_not_from_limp():
 
 
 def test_restart_wait_never_cuts_a_pulse():
-    from tbot.hw.gpio import restart_wait_ns
+    from trueshot.hw.gpio import restart_wait_ns
 
     period, pulse, guard = 20_000_000, 1_200_000, 300_000
     assert restart_wait_ns(5_000_000, pulse, period, guard) == 0  # line low, far from the next pulse
@@ -305,7 +305,7 @@ def test_restart_wait_never_cuts_a_pulse():
 
 
 def test_hardware_pwm_restart_toggles_enable_around_the_new_duty(tmp_path, monkeypatch):
-    from tbot.hw import gpio as gpio_mod
+    from trueshot.hw import gpio as gpio_mod
 
     ch = tmp_path / "pwmchip0" / "pwm0"
     ch.mkdir(parents=True)
@@ -339,7 +339,7 @@ def test_hardware_pwm_never_cuts_or_misshapes_a_pulse_when_stopping_and_starting
     """2026-11-19: an uncommanded second shot 0.1 s after the lever went limp. Stopping the channel in the middle of
     a pulse, or switching it on before the width is set, sends the servo one pulse of the wrong (shorter) length,
     and shorter is the trigger side."""
-    from tbot.hw import gpio as gpio_mod
+    from trueshot.hw import gpio as gpio_mod
 
     ch = tmp_path / "pwmchip0" / "pwm0"
     ch.mkdir(parents=True)
@@ -630,7 +630,7 @@ def test_run_trials_pauses_while_the_button_is_released(tmp_path):
 
 # ------------------------------------------------------------------ the ready light
 def test_status_led_patterns_and_stale_reports():
-    from tbot.hw import status_led as sl
+    from trueshot.hw import status_led as sl
 
     assert sl.level_for(sl.ARMED, 0.3) == 1 and sl.level_for(sl.ARMED, 7.7) == 1               # held: solid
     assert [sl.level_for(sl.READY, t) for t in (0.0, 0.4, 0.5, 0.9, 1.0)] == [1, 1, 0, 0, 1]    # ready: 1 Hz
@@ -655,7 +655,7 @@ def test_status_led_patterns_and_stale_reports():
 def test_status_led_thread_lights_and_goes_dark_on_close():
     import time as _time
 
-    from tbot.hw import status_led as sl
+    from trueshot.hw import status_led as sl
 
     gpio = SimGpio()
     led = sl.StatusLed(gpio, 27, active_high=False)   # LED between 3.3 V and the pin: lit = level 0
@@ -671,7 +671,7 @@ def test_status_led_thread_lights_and_goes_dark_on_close():
 
 
 def test_status_led_never_raises_on_a_dead_gpio():
-    from tbot.hw import status_led as sl
+    from trueshot.hw import status_led as sl
 
     class Dead:
         def setup_output(self, pin, level=0):
@@ -689,7 +689,7 @@ def test_status_led_never_raises_on_a_dead_gpio():
 def test_pipeline_light_flashes_when_ready_and_is_solid_only_while_live_and_held():
     """run.py's choice of state: live + ready + button up = READY (flashing), + held = ARMED (solid); a dry run is
     DRY held or not; not ready is WAIT."""
-    from tbot.hw import status_led as sl
+    from trueshot.hw import status_led as sl
 
     def state(ok, live, held):
         return (sl.ARMED if held else sl.READY) if ok and live else sl.DRY if ok else sl.WAIT
@@ -697,5 +697,5 @@ def test_pipeline_light_flashes_when_ready_and_is_solid_only_while_live_and_held
     assert state(True, True, False) == sl.READY and state(True, True, True) == sl.ARMED
     assert state(True, False, False) == sl.DRY and state(True, False, True) == sl.DRY
     assert state(False, True, True) == sl.WAIT
-    src = (Path(__file__).resolve().parents[1] / "tbot" / "app" / "run.py").read_text()
+    src = (Path(__file__).resolve().parents[1] / "trueshot" / "app" / "run.py").read_text()
     assert "(ARMED if armed_now else READY) if ok and live else DRY if ok else WAIT" in src

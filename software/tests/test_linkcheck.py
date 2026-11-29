@@ -1,4 +1,4 @@
-"""Camera link diagnosis (tbot.camera.linkcheck) and the bounded PicamSource.stop()."""
+"""Camera link diagnosis (trueshot.camera.linkcheck) and the bounded PicamSource.stop()."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import time
 
 import numpy as np
 
-from tbot.camera import linkcheck as lc
+from trueshot.camera import linkcheck as lc
 
 PROC = """           CPU0       CPU1       CPU2       CPU3
  17:      12345          0          0          0 ARMCTRL-level   1 Edge      3f00b880.mailbox
@@ -120,7 +120,7 @@ class _HungPicam2:
 
 
 def test_picam_stop_is_bounded_when_the_camera_hangs(monkeypatch):
-    from tbot.camera.picam import PicamSource
+    from trueshot.camera.picam import PicamSource
 
     src = PicamSource.__new__(PicamSource)  # skip __init__ (needs picamera2)
     src._stop = threading.Event()

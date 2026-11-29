@@ -2,33 +2,33 @@
 
 The computer-vision side is owned by a separate developer. This page is the boundary: what the hardware/integration
 side guarantees, where vision code plugs in, how to measure it, and what is known to be unfinished. Binding API
-details are in [ARCHITECTURE.md](ARCHITECTURE.md); keep those signatures and `tbot.app.run.Pipeline` keeps working.
+details are in [ARCHITECTURE.md](ARCHITECTURE.md); keep those signatures and `trueshot.app.run.Pipeline` keeps working.
 
 ## What the integration side guarantees
 | Item | Guarantee |
 |---|---|
-| `Frame` | Upright image (the 180 deg board rotation is undone), mono `uint8` from the OV9281 (BGR only from webcams/synthetic colour). `t_exposure_ns` = mid-exposure on `time.monotonic_ns()`, corrected by `calib/latency.json` `camera.timestamp_offset_ns` (measured by `tbot latency-camera`). |
-| Attitude | `R_wg(t_ns)` / `omega_g(t_ns)` from the MPU-6050 (FIFO, regression-timestamped, `calib/imu.json` bias + axis map + camera-IMU time offset from `tbot calib-imu sync`). Measured on synthetic data: median 0.07-0.11 deg vs truth after gravity init (~3 deg transient in the first frames). |
-| Geometry | `tbot.optics.CameraModel` (calibrated fisheye or nominal prior) and `MountModel` (boresight + patterning POI, camera-to-muzzle parallax). Barrel mask from geometry AND `calib/mask.png`. |
-| Latency | `calib.budget` (`LatencyBudget`): decision -> muzzle delay and jitter per actuator, measured by `tbot latency-actuator`; `tbot latency-report` prints it. |
+| `Frame` | Upright image (the 180 deg board rotation is undone), mono `uint8` from the OV9281 (BGR only from webcams/synthetic colour). `t_exposure_ns` = mid-exposure on `time.monotonic_ns()`, corrected by `calib/latency.json` `camera.timestamp_offset_ns` (measured by `trueshot latency-camera`). |
+| Attitude | `R_wg(t_ns)` / `omega_g(t_ns)` from the MPU-6050 (FIFO, regression-timestamped, `calib/imu.json` bias + axis map + camera-IMU time offset from `trueshot calib-imu sync`). Measured on synthetic data: median 0.07-0.11 deg vs truth after gravity init (~3 deg transient in the first frames). |
+| Geometry | `trueshot.optics.CameraModel` (calibrated fisheye or nominal prior) and `MountModel` (boresight + patterning POI, camera-to-muzzle parallax). Barrel mask from geometry AND `calib/mask.png`. |
+| Latency | `calib.budget` (`LatencyBudget`): decision -> muzzle delay and jitter per actuator, measured by `trueshot latency-actuator`; `trueshot latency-report` prints it. |
 | Safety | The solver only *decides*. The actuator layer refuses to move unless the arming button is held, aborts on release, one shot per press, watchdog, dry run unless `fire.live`. Vision code never touches GPIO. |
 
 ## Plug-in points
-- `tbot/vision/detector.py` `ClayDetector.detect(frame) -> list[Detection]`. `Detection.diameter_px` must be the
+- `trueshot/vision/detector.py` `ClayDetector.detect(frame) -> list[Detection]`. `Detection.diameter_px` must be the
   observed, unthresholded 4-sigma major axis (clay convolved with blur); the tracker subtracts `detector.psf_px`.
-- `tbot/vision/tracker.py` `ClayTracker` (`update`, `predict`, `predict_dir`, `best`, `reset`, `tracks`).
-- `tbot/fire/solver.py` `FireSolver.evaluate(...) -> FireDecision` (`p_hit` gate, `min_hit_probability`, "now is
+- `trueshot/vision/tracker.py` `ClayTracker` (`update`, `predict`, `predict_dir`, `best`, `reset`, `tracks`).
+- `trueshot/fire/solver.py` `FireSolver.evaluate(...) -> FireDecision` (`p_hit` gate, `min_hit_probability`, "now is
   the best moment" over `horizon_frames`). `FireDecision.reason` must contain "not armed" when disarmed.
 
 ## Data and measurement
-- Record on the gun: `tbot record --seconds 30` (continuous) or `tbot run --record armed` (ring buffer dumped around
+- Record on the gun: `trueshot record --seconds 30` (continuous) or `trueshot run --record armed` (ring buffer dumped around
   each arming press). Copy `sessions/<name>/` to a laptop and replay with `--source replay:<dir>`.
-- Synthetic closed loop: `tbot sim [--scenarios ...] [--seeds N] [--out result.json]` reports detection rate, time to
+- Synthetic closed loop: `trueshot sim [--scenarios ...] [--seeds N] [--out result.json]` reports detection rate, time to
   confirmed track, lead error at +100 ms, fire count and the TRUE shot outcome (miss vs pattern) per scenario
   (`skeet_crossing`, `skeet_incoming`, `skeet_outgoing`, `trap_straightaway`, `static_gun`, `no_clay`), and for
   the pairs (`skeet_doubles`, `trap_doubles`) clays broken / thrown, debris shots, shots per run and launch-to-break time.
-- Pi 3B time budget: `tbot bench` (per stage p50/p95 vs the frame period; writes `calib/bench.json`).
-- Detector tuning: `tbot calib-detector` (`--gui`, `--report`, `--auto-mask`, `--psf --range-m`).
+- Pi 3B time budget: `trueshot bench` (per stage p50/p95 vs the frame period; writes `calib/bench.json`).
+- Detector tuning: `trueshot calib-detector` (`--gui`, `--report`, `--auto-mask`, `--psf --range-m`).
 
 ## Known state and open problems (measured, 640x400, 120 fps, defaults)
 1. **Mono sensor.** The OV9281 has no colour; "orange" is local contrast against the sky. See
@@ -36,7 +36,7 @@ details are in [ARCHITECTURE.md](ARCHITECTURE.md); keep those signatures and `tb
 2. **Clay size / range.** Fixed bias: size is now measured with adaptive moments on an unthresholded window.
    Recovered diameter after PSF subtraction is within ~7 % for 2-10 px discs (pixel-box blur), was -25 % before
    (which made range +60 % and the lead wrong). `psf_px` (default 1.2) must be calibrated on the real lens:
-   `tbot calib-detector --psf --range-m R` with a clay at a measured range. Range remains the dominant lead error:
+   `trueshot calib-detector --psf --range-m R` with a clay at a measured range. Range remains the dominant lead error:
    the shot ToF slope is ~3.3 ms/m near 20 m, so a 2 m range error at a 1 rad/s crossing is ~7 mrad.
 3. **Tracker lag (main blocker).** The shipped tracker is a constant-acceleration Kalman filter on world az/el.
    On an analytic 20 m / 20 m/s crossing the +150 ms prediction error is median ~0.25 deg, max 0.51 deg, and still
@@ -62,7 +62,7 @@ details are in [ARCHITECTURE.md](ARCHITECTURE.md); keep those signatures and `tb
   (`detector.downscale`, auto), on an edge-preserving background (`detector.bg_mode`), with a local threshold
   in busy regions, and reports full-resolution pixels as before. `Detection` is unchanged.
 - `ClayDetector.candidate_filter`: optional hook called with every candidate's centroid before measurement.
-  The pipeline sets it to `tbot.vision.clutter.StaticFilter.filter` (scenery = fixed in the world by the IMU).
+  The pipeline sets it to `trueshot.vision.clutter.StaticFilter.filter` (scenery = fixed in the world by the IMU).
 - Open problem 2 has a second cause: the second-moment width over-reads an edge-on clay (rectangle-like
   silhouette) by up to 15.5 %, independent of `psf_px`.
 - Real footage arrives with every held press: `sessions/<name>/` has the frames, the IMU and what the
@@ -74,7 +74,7 @@ details are in [ARCHITECTURE.md](ARCHITECTURE.md); keep those signatures and `tb
   (p90) of error into every world direction while the gun was swung.
 - Detector: noise sigma from the quietest tiles of the frame (was blind with trees in most of it);
   `clutter_ring_max`, `min_size_frac`, 6 measured candidates a frame.
-- `tbot score` and `tbotctl start test`: shots checked against the frames after them.
+- `trueshot score` and `trueshotctl start test`: shots checked against the frames after them.
 - Open: per-target cost on the Pi (~17 ms a frame for one target), tree-fringe flicker, a fitted `gun_sigma`.
 
 ## Changed 2026-11-17, outdoors, second round (details and measurements: INTEGRATION_STATUS.md)
@@ -89,5 +89,5 @@ details are in [ARCHITECTURE.md](ARCHITECTURE.md); keep those signatures and `tb
 
 ## Constraints to keep
 - Python >= 3.11, numpy 1.24 and 2.x, OpenCV 4.6 (Raspberry Pi OS apt) and 5.x; no `cv2.aruco`; no scipy at runtime.
-- Pi 3B: the whole pipeline must fit the frame period at the configured fps (`tbot bench` verdict).
+- Pi 3B: the whole pipeline must fit the frame period at the configured fps (`trueshot bench` verdict).
 - Run the suite on both environments before handing back (`python3 -m pytest` from `software/`).

@@ -1,4 +1,4 @@
-"""The scenery filter's native kernel (tbot_scenery in tbot/vision/_measure.c) keeps, drops and orders the
+"""The scenery filter's native kernel (trueshot_scenery in trueshot/vision/_measure.c) keeps, drops and orders the
 candidates exactly as StaticFilter's Python pass, which is its reference.
 
 Skipped when the shared library is not built (scripts/build_native.sh), the state the rest of the suite must
@@ -13,10 +13,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tbot.config import load_calibration, load_config
-from tbot.optics import CameraModel, MountModel
-from tbot.vision import _native
-from tbot.vision.clutter import StaticFilter
+from trueshot.config import load_calibration, load_config
+from trueshot.optics import CameraModel, MountModel
+from trueshot.vision import _native
+from trueshot.vision.clutter import StaticFilter
 
 pytestmark = pytest.mark.skipif(_native.scenery_kernel() is None,
                                 reason=f"native scenery filter: {_native.status} / {_native.scenery_status}")
@@ -163,10 +163,10 @@ def _presses():
 def test_range_presses_give_the_same_scenery_and_detections():
     """The whole pipeline over the recorded presses with their IMU and the calibration of the day: the filter
     sees real clutter, a real gyro bias and the attitude the gun had."""
-    from tbot.app.run import Pipeline
-    from tbot.camera.replay import ReplaySource
-    from tbot.hw.gpio import open_gpio
-    from tbot.tools.rescore import _calibration
+    from trueshot.app.run import Pipeline
+    from trueshot.camera.replay import ReplaySource
+    from trueshot.hw.gpio import open_gpio
+    from trueshot.tools.rescore import _calibration
 
     static = updates = 0
     for press in _presses():

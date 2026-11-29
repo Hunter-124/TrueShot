@@ -2,4 +2,4 @@
 
 import os
 
-os.environ["TBOT_LOCAL_CONFIG"] = ""
+os.environ["TRUESHOT_LOCAL_CONFIG"] = ""

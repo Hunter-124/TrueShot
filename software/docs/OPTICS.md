@@ -19,7 +19,7 @@ quoted from a source (innomaker CAM-MIPIOV9281 V2 user manual V1.4, `design/layo
 
 Runtime default is **640 × 400 @ 120 fps, automatic exposure (§6)** (`config/default.toml [camera]`): the binned
 mode halves the data rate and doubles the per-pixel light at the cost of angular resolution. 1280 × 800 is a
-`--set camera.width=1280 --set camera.height=800` away, but check `tbot bench` first — the Pi 3B is the budget.
+`--set camera.width=1280 --set camera.height=800` away, but check `trueshot bench` first — the Pi 3B is the budget.
 
 ## 2. Mono means orange is not a hue
 
@@ -79,7 +79,7 @@ fx = fy = f / pixel_pitch = 2.8 mm / 3.0 µm = 933.3 px   at 1280 × 800
 model = "fisheye" (equidistant base), D = 0
 ```
 
-`tbot calib-intrinsics` prints the measured FOV next to the vendor claim and the measured fx next to this prior —
+`trueshot calib-intrinsics` prints the measured FOV next to the vendor claim and the measured fx next to this prior —
 that report, not the datasheet, is the number to believe. The distortion spec (TV < −17 %) is why the default model
 is `cv2.fisheye` rather than pinhole.
 
@@ -111,7 +111,7 @@ Face-on area is `π/4 · d_px²`; seen edge-on the disc is 108 × 25 mm, so the 
 | 40 m | 2.52 | 2.79 | 5.0 px² | 1.2 px² | 9 % |
 
 (Geometry only; `[INFERENCE]` for the error column, which is `dR/R = (d_obs/d_eff²)·δd` from
-`range_from_size()` in `tbot/optics.py`.)
+`range_from_size()` in `trueshot/optics.py`.)
 
 **SNR.** Detection needs the *peak* contrast of the blob to clear `max(6σ_noise, 10 DN)` and at least
 `min_area_px = 2` pixels to survive. With the blur treated as a Gaussian of σ = `psf_px`/4 = 0.3 px, a disc of
@@ -120,13 +120,13 @@ sensor-side limit at these ranges is **not** contrast dilution, it is **area**: 
 smudge beyond ~30 m, right on `min_area_px`, and edge-on it is below it. Practical reading:
 
 - 8–20 m (skeet distances, `fire.min_range_m = 8`, `max_range_m = 40`): comfortable at 640 × 400.
-- 25–40 m: switch to 1280 × 800 if `tbot bench` says the Pi keeps up, otherwise accept that the track confirms late.
+- 25–40 m: switch to 1280 × 800 if `trueshot bench` says the Pi keeps up, otherwise accept that the track confirms late.
 - Real-world contrast is the unknown. The simulator assumes 45 DN of clay-vs-sky contrast with 2 DN of noise
   (`[sim] clay_contrast`, `noise_sigma`) — a per-pixel SNR of ~20. Measure the real value with
-  `tbot calib-detector --report` on a recorded range session before trusting any of the ranges above.
+  `trueshot calib-detector --report` on a recorded range session before trusting any of the ranges above.
 
 **Size-based ranging.** The tracker fuses a size-derived range with the `range_prior_m = 20 ± 8 m` prior
-(`tbot/vision/tracker.py`, `optics.range_from_size`):
+(`trueshot/vision/tracker.py`, `optics.range_from_size`):
 
 ```
 d_eff = sqrt(d_obs² − psf_px²)        range = clay_diameter_m / (d_eff · ifov)
@@ -136,7 +136,7 @@ This is only as good as `psf_px`. The default 1.2 is `[INFERENCE]` (the pixel bo
 subtraction removes most of the measured diameter, so a 0.2 px error in `psf_px` is a ~15 % range error. Measure it:
 
 ```
-tbot calib-detector --psf --range-m 25 --diameter-mm 108      # a clay (or any disc of known size) at a measured range
+trueshot calib-detector --psf --range-m 25 --diameter-mm 108      # a clay (or any disc of known size) at a measured range
 ```
 
 It writes `psf_px` into `calib/detector.json`. `size_range_sigma_frac = 0.35` (per-sample noise) and
@@ -150,10 +150,10 @@ and only the ToF part depends on range:
 dToF/dR = 1 / v_pellet(R)
 ```
 
-With the config defaults (#8 lead, 2.29 mm, 366 m/s muzzle, the drag model in `tbot/fire/ballistics.py`) the pellet
+With the config defaults (#8 lead, 2.29 mm, 366 m/s muzzle, the drag model in `trueshot/fire/ballistics.py`) the pellet
 is down to ≈ 230 m/s at 20 m, so **dToF/dR ≈ 4.3 ms per metre** and ToF(20 m) ≈ 71 ms
 `[INFERENCE: hand-integration of the documented model; print the model's own figure with
-`tbot latency-report --range-m 20`]`. For a 20 m/s crossing clay at 20 m (ω = 1 rad/s):
+`trueshot latency-report --range-m 20`]`. For a 20 m/s crossing clay at 20 m (ω = 1 rad/s):
 
 | Error source | 1σ | Angular lead error |
 |---|---|---|
@@ -188,9 +188,9 @@ Costs and caveats:
 **Test before cutting plastic.** Run the colour-webcam comparison first:
 
 ```bash
-tbot run --source cv:0 --set camera.emulate_mono=none --stream   # what colour sees
-tbot run --source cv:0 --set camera.emulate_mono=luma --stream   # what unfiltered mono sees
-tbot run --source cv:0 --set camera.emulate_mono=red  --stream   # what mono behind an orange long-pass sees
+trueshot run --source cv:0 --set camera.emulate_mono=none --stream   # what colour sees
+trueshot run --source cv:0 --set camera.emulate_mono=luma --stream   # what unfiltered mono sees
+trueshot run --source cv:0 --set camera.emulate_mono=red  --stream   # what mono behind an orange long-pass sees
 ```
 
 `red` is the cheap simulation of the filtered sensor: the red channel of a Bayer camera is itself a long-pass-ish
@@ -204,7 +204,7 @@ which must stay outside the ~80° cone and out of the hose-clamp/barrel zone. **
 
 ## 6. Exposure and focus
 
-**Exposure — automatic** (`camera.auto_exposure`, `tbot/camera/autoexposure.py`; nothing to calibrate per site or
+**Exposure — automatic** (`camera.auto_exposure`, `trueshot/camera/autoexposure.py`; nothing to calibrate per site or
 per day). The lens has a fixed aperture, so exposure time and sensor gain are the only two controls, and each has a
 price. Motion blur in pixels is `blur = ω · t_exp · f_px`:
 
@@ -268,7 +268,7 @@ under load. When the exposure does move, the detector re-measures its noise on t
   darker than **4.5 % of full scale read exactly 0** (a tree line under a bright sky, most of a frame at dusk), until
   some 1280-wide capture happened to run, after which it stayed right until the next power-off. `PicamSource` now
   reads the register at every start and writes 64 if it is anything else (`linkcheck.ensure_black_level`, one
-  `sudo -n i2ctransfer`, 45 ms; it prints a line when it had to). `tbot hwcheck --only camera` warns if that write is
+  `sudo -n i2ctransfer`, 45 ms; it prints a line when it had to). `trueshot hwcheck --only camera` warns if that write is
   not possible. Stills taken with `rpicam-still` are not covered: take them at 1280 × 800 (as all the calibration
   pictures were), never at 640 × 400.
 
@@ -311,7 +311,7 @@ On the rig (2026-11-14, unrectified) the barrel tip ends near row 135 of 400, co
 - `optics.barrel_mask(cam, mount, cfg)` projects the barrel cylinder from the mount geometry and dilates it by
   `mount.barrel_mask_margin_px = 6`. It is automatic, it needs no recording, and it moves correctly when the
   intrinsics or the mount numbers change.
-- `tbot calib-detector --auto-mask <session>` finds pixels that never change while the gun swings and writes
+- `trueshot calib-detector --auto-mask <session>` finds pixels that never change while the gun swings and writes
   `calib/mask.png`. That catches the real barrel edge, the vent rib, a stray cable tie and the FPC — whatever the
   geometry model got wrong. `optics.combined_mask()` ANDs the two.
 

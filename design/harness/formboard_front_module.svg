@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="284.986mm" height="2355.053mm" viewBox="0 0 284.986 2355.053" font-family="monospace" font-size="3">
-<title>HARNESS TBOT front module harness (rev W) (tbot_front) - FORMBOARD scale 1:1 - dimensions mm, true 3D bundle lengths</title>
+<title>HARNESS TrueShot front module harness (rev W) (tbot_front) - FORMBOARD scale 1:1 - dimensions mm, true 3D bundle lengths</title>
 <rect x="0" y="0" width="284.986" height="2355.053" fill="#ffffff"/>
-<text x="10" y="16" font-weight="bold">HARNESS TBOT front module harness (rev W) (tbot_front) - FORMBOARD scale 1:1 - dimensions mm, true 3D bundle lengths</text>
+<text x="10" y="16" font-weight="bold">HARNESS TrueShot front module harness (rev W) (tbot_front) - FORMBOARD scale 1:1 - dimensions mm, true 3D bundle lengths</text>
 <line data-segment="s13" data-length-mm="11" x1="163.001" y1="491.573" x2="152.001" y2="491.573" stroke="#202020" stroke-width="3.949" stroke-linecap="butt"/>
 <text x="153.901" y="496.547">11.0</text>
 <line data-segment="s15" data-length-mm="5.35" x1="150.616" y1="486.405" x2="152.001" y2="491.573" stroke="#202020" stroke-width="1.9" stroke-linecap="butt"/>

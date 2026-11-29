@@ -6,11 +6,11 @@ import math
 
 import pytest
 
-from tbot.config import LatencyBudget, load_config
-from tbot.fire.ballistics import ShotModel
-from tbot.fire.solver import FireSolver
-from tbot.fire.trigger import SETTLE_MS, TriggerDelay
-from tbot.optics import MountModel
+from trueshot.config import LatencyBudget, load_config
+from trueshot.fire.ballistics import ShotModel
+from trueshot.fire.solver import FireSolver
+from trueshot.fire.trigger import SETTLE_MS, TriggerDelay
+from trueshot.optics import MountModel
 
 MS = 1_000_000
 T0 = 5_000_000_000
@@ -132,7 +132,7 @@ class _OneTrack:
 
     def __init__(self):
         import numpy as np
-        from tbot.types import Track
+        from trueshot.types import Track
         self._dir = np.array([1.0, 0.0, 0.05]) / math.sqrt(1.0025)
         self.track = Track(track_id=1, t_ns=T0, x=np.zeros(6), P=np.eye(6) * 1e-8, hits=20, range_m=20.0,
                            range_sigma_m=1.0, confirmed=True, first_t_ns=T0 - 500 * MS)

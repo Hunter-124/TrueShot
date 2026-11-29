@@ -10,10 +10,10 @@ import cv2
 import numpy as np
 import pytest
 
-from tbot.config import load_config
-from tbot.tools.calib_detector import psf_from_diameters, static_mask
-from tbot.types import Frame
-from tbot.vision.detector import ClayDetector
+from trueshot.config import load_config
+from trueshot.tools.calib_detector import psf_from_diameters, static_mask
+from trueshot.types import Frame
+from trueshot.vision.detector import ClayDetector
 
 W, H = 640, 400
 
@@ -244,7 +244,7 @@ def test_edge_on_clay_reports_its_major_axis():
 
 @pytest.mark.parametrize("D,sigma_g", [(3.0, 0.4), (3.0, 0.6), (4.0, 0.9)])
 def test_psf_calibration_recovers_the_blur(D, sigma_g):
-    """`tbot calib-detector --psf` core: a target of known size gives back the system blur."""
+    """`trueshot calib-detector --psf` core: a target of known size gives back the system blur."""
     diameters, _ = measure_disc(D, sigma_g)
     res = psf_from_diameters(diameters, D)
     assert abs(res["psf_px"] - psf_true_px(sigma_g)) <= 0.15
@@ -461,9 +461,9 @@ def test_a_huge_irregular_component_is_skipped_not_crashed():
 
 def test_vectorised_prescreen_matches_the_candidate_loop(monkeypatch):
     """_prescreen (many candidates) and _measure's per-candidate loop (few) give the same detections."""
-    import tbot.vision.detector as dm
-    from tbot.camera.synthetic import SyntheticSource
-    from tbot.config import load_calibration
+    import trueshot.vision.detector as dm
+    from trueshot.camera.synthetic import SyntheticSource
+    from trueshot.config import load_calibration
 
     cfg = load_config()
     src = SyntheticSource(cfg, load_calibration(cfg), scenario="skeet_incoming")
@@ -486,7 +486,7 @@ def test_vectorised_prescreen_matches_the_candidate_loop(monkeypatch):
 
 
 def test_small_median_matches_numpy():
-    from tbot.vision.detector import _median
+    from trueshot.vision.detector import _median
 
     rng = np.random.default_rng(3)
     for n in (1, 2, 5, 24, 33):

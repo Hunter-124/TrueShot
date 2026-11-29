@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from tbot.app.run import Pipeline
-from tbot.camera import open_source
-from tbot.camera.synthetic import SyntheticSource
-from tbot.config import Calibration, LatencyBudget, load_calibration, load_config
-from tbot.hw.gpio import SimGpio
-from tbot.tools.sim_eval import evaluate_run
-from tbot.types import MonotonicClock, SimClock
+from trueshot.app.run import Pipeline
+from trueshot.camera import open_source
+from trueshot.camera.synthetic import SyntheticSource
+from trueshot.config import Calibration, LatencyBudget, load_calibration, load_config
+from trueshot.hw.gpio import SimGpio
+from trueshot.tools.sim_eval import evaluate_run
+from trueshot.types import MonotonicClock, SimClock
 
 RANGE = Path(__file__).resolve().parents[1] / "field_data" / "2026-11-17-range"
 
@@ -51,7 +51,7 @@ def test_real_clocks_wait_for_the_instant():
 
 
 def test_waiting_for_the_command_instant_works_on_any_clock_and_gives_up_on_a_stopped_one():
-    from tbot.app.run import _wait_until
+    from trueshot.app.run import _wait_until
 
     class ReadOnly:  # a source clock that can only be read (hitl, latency tools)
         def now_ns(self):

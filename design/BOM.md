@@ -1,7 +1,7 @@
-# TBOT — print list + hardware BOM
+# TrueShot — print list + hardware BOM
 
 Geometry, placement and clearances: [layout.md](layout.md). Build order: [assembly_sequence.md](assembly_sequence.md).
-Assembly: `cad/asm/tbot_full.step+`. Units mm; gun frame +X muzzle, +Y gun-left, +Z up, origin at the trigger face.
+Assembly: `cad/asm/trueshot_full.step+`. Units mm; gun frame +X muzzle, +Y gun-left, +Z up, origin at the trigger face.
 
 ## Printed parts
 

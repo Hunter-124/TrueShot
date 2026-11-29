@@ -8,7 +8,7 @@ them: full daylight, blue sky.
 | Files | What |
 |---|---|
 | `hawk_01` .. `hawk_05`, `hawk_sequence.jpg` | A hawk soaring over the yard, followed by hand for 8 s (press `20261117-080902`). |
-| `hawk_dry_shot_scored.png` | The first dry shot at a real moving target, checked by `tbot score`: the frame at the moment the shot would have arrived, the circle is the pattern where the shot went, the cross the hawk. Miss 0.78 deg against a 0.75 deg pattern (the edge of the pattern is on the bird). |
+| `hawk_dry_shot_scored.png` | The first dry shot at a real moving target, checked by `trueshot score`: the frame at the moment the shot would have arrived, the circle is the pattern where the shot went, the cross the hawk. Miss 0.78 deg against a 0.75 deg pattern (the edge of the pattern is on the bird). |
 | `bird_01` .. `bird_04`, `bird_sequence.jpg` | A crow crossing open sky (press `20261117-075410`). No shot: at 30-40 px across it reads as a clay 3-6 m away, inside the 8 m minimum range. |
 | `jet_contrail_01` | An airliner and its contrail (press `20261117-074450`). Reached P(hit) 0.46 as the bore passed it. |
 

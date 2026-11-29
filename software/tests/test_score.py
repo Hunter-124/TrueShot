@@ -1,4 +1,4 @@
-"""tbot score: a dry shot of a recorded press is checked against the frames that follow it."""
+"""trueshot score: a dry shot of a recorded press is checked against the frames that follow it."""
 
 from __future__ import annotations
 
@@ -7,11 +7,11 @@ import time
 import numpy as np
 import pytest
 
-from tbot.app.run import Pipeline
-from tbot.camera import open_source
-from tbot.config import Calibration, load_config
-from tbot.hw.gpio import SimGpio
-from tbot.tools import score as score_tool
+from trueshot.app.run import Pipeline
+from trueshot.camera import open_source
+from trueshot.config import Calibration, load_config
+from trueshot.hw.gpio import SimGpio
+from trueshot.tools import score as score_tool
 
 
 def _press_session(tmp_path, frames=260, press=(40, 250), scenario="skeet_crossing", **sets):
@@ -25,7 +25,7 @@ def _press_session(tmp_path, frames=260, press=(40, 250), scenario="skeet_crossi
     calib = Calibration(dir=tmp_path / "calib")
     if sets.get("vision.engine") == "motion":   # the motion front end is set up for the gun's own lens
         from rigcal import write_rig_calibration
-        from tbot.config import load_calibration
+        from trueshot.config import load_calibration
 
         write_rig_calibration(cfg.paths.calib_dir)
         calib = load_calibration(cfg)

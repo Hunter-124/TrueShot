@@ -1,4 +1,4 @@
-"""Motion-first detector (tbot/vision/motion.py) on synthetic scenes with a known camera motion, and on real presses.
+"""Motion-first detector (trueshot/vision/motion.py) on synthetic scenes with a known camera motion, and on real presses.
 
 The synthetic world is a texture on the (azimuth, elevation) sphere; each frame is rendered through the same
 CameraModel / MountModel / R_wg chain the tracker uses (pixel -> cam.pixel_to_ray -> mount R_gun_cam -> R_wg), so a
@@ -14,11 +14,11 @@ import cv2
 import numpy as np
 import pytest
 
-from tbot.config import load_config
-from tbot.optics import CameraModel, MountModel, rot_rpy
-from tbot.types import Frame
-from tbot.vision import motion as M
-from tbot.vision.motion import MotionDetector
+from trueshot.config import load_config
+from trueshot.optics import CameraModel, MountModel, rot_rpy
+from trueshot.types import Frame
+from trueshot.vision import motion as M
+from trueshot.vision.motion import MotionDetector
 
 W, H = 640, 400
 FX = 2009.0

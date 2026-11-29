@@ -13,12 +13,12 @@ import cv2
 import numpy as np
 import pytest
 
-from tbot.config import load_config
-from tbot.optics import CameraModel, MountModel
-from tbot.types import Detection
-from tbot.vision.clutter import StaticFilter
-from tbot.vision.tracker import ClayTracker
-from tbot.vision.tracker3d import CartesianClayTracker, _azel_jacobian, _inv_small, _jac5, _proj2
+from trueshot.config import load_config
+from trueshot.optics import CameraModel, MountModel
+from trueshot.types import Detection
+from trueshot.vision.clutter import StaticFilter
+from trueshot.vision.tracker import ClayTracker
+from trueshot.vision.tracker3d import CartesianClayTracker, _azel_jacobian, _inv_small, _jac5, _proj2
 
 W, H = 640, 400
 

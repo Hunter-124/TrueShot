@@ -1,4 +1,4 @@
-"""Auto-exposure controller (tbot.camera.autoexposure) on a simulated camera, and camera-mode helpers (tbot.tools.snap).
+"""Auto-exposure controller (trueshot.camera.autoexposure) on a simulated camera, and camera-mode helpers (trueshot.tools.snap).
 
 The simulated camera has what was measured on the rig: commands act 7 frames later, exposure time comes in
 9.5 us lines made up by digital gain, the image is tone-curved (libcamera's OV9281 gamma) and clips at 255."""
@@ -12,9 +12,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from tbot.camera.autoexposure import AeSettings, AutoExposure, Meter, OV9281_GAMMA, ToneCurve, meter
-from tbot.camera.picam import ae_limits, tone_curve_for
-from tbot.tools import snap
+from trueshot.camera.autoexposure import AeSettings, AutoExposure, Meter, OV9281_GAMMA, ToneCurve, meter
+from trueshot.camera.picam import ae_limits, tone_curve_for
+from trueshot.tools import snap
 
 S = AeSettings()
 CURVE = ToneCurve()
@@ -304,7 +304,7 @@ def test_tone_curve_is_read_from_the_tuning_file():
     assert np.allclose(tone_curve_for(Cam, props).lut, CURVE.lut)                      # adaptive: not trusted
 
 
-# ------------------------------------------------------------------------------------ camera mode (tbot snap)
+# ------------------------------------------------------------------------------------ camera mode (trueshot snap)
 class _F:
     def __init__(self, image):
         self.image = image

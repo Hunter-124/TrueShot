@@ -17,13 +17,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tbot.app.run import Pipeline
-from tbot.camera.proc import SensorProcess
-from tbot.config import Calibration, load_calibration, load_config
-from tbot.optics import CameraModel, MountModel
-from tbot.types import Detection, Track
-from tbot.vision import handover
-from tbot.vision.tracker3d import make_tracker
+from trueshot.app.run import Pipeline
+from trueshot.camera.proc import SensorProcess
+from trueshot.config import Calibration, load_calibration, load_config
+from trueshot.optics import CameraModel, MountModel
+from trueshot.types import Detection, Track
+from trueshot.vision import handover
+from trueshot.vision.tracker3d import make_tracker
 
 # Detection in a sensor process is the LEGACY front end's (vision/handover.py refuses the motion engine).
 PRESSES = Path(__file__).resolve().parents[1] / "field_data" / "2026-11-17-range" / "presses"
@@ -89,7 +89,7 @@ def test_recorded_press_decides_the_same_through_the_sensor_process():
     """The scenery filter knowing the same tracks as the single loop's (lockstep 0): every frame has the same
     detections and the same decision; one frame stale (as live) still runs the whole press with detections
     made in the child."""
-    from tbot.tools.rescore import rerun
+    from trueshot.tools.rescore import rerun
 
     _, single = rerun(PRESS, load_config(sets=["vision.engine=legacy"]))
     _, split = rerun(PRESS, load_config(sets=["vision.engine=legacy"]), handover=0)
@@ -166,7 +166,7 @@ def test_pipeline_takes_detections_from_the_sensor_process(tmp_path):
 def test_off_by_default_and_never_outside_a_sensor_process(tmp_path):
     """camera.detect_in_process is off as shipped; switched on, the pipeline still only uses it for a source
     that says it detects: synthetic, replay and a sensor process asked not to are the single loop."""
-    from tbot.camera import open_source
+    from trueshot.camera import open_source
 
     cfg = _cfg(tmp_path)
     assert cfg.camera.detect_in_process is False

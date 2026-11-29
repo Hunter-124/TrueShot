@@ -34,7 +34,7 @@ VFOV 11.4°. A 108 mm clay is ~14 px at 15 m and ~7 px at 30 m (640x400).
 - `config/default.toml` still describes the old 2.8 mm fisheye on purpose: the simulator and tracker tests
   are built on that geometry (switching it fails 12 tracker tests).
 - **No `calib/intrinsics.json`** exists, so `CameraModel.nominal()` is used (f from `[optics]`, centred, D = 0).
-  `tbot doctor` warns about the missing file; that warning is expected until a measurement is written.
+  `trueshot doctor` warns about the missing file; that warning is expected until a measurement is written.
 - `calib/boresight.json` is **stale**: it was measured with the 2.8 mm lens. Redo it (laser, `docs/RANGE_DAY.md` §A)
   after the lens is focused and locked.
 
@@ -60,7 +60,7 @@ point. The fit with a free z0 partly absorbs this; better distances help more th
 
 ## 4. Reference material in the pictures
 
-All pictures: 1280x800 lossless PNG from camera mode (`tbot snap`), `snaps/snaps.jsonl` has exposure, gain,
+All pictures: 1280x800 lossless PNG from camera mode (`trueshot snap`), `snaps/snaps.jsonl` has exposure, gain,
 brightness and sharpness per shot. Group shots by `wall_time`: each distance is a burst ~2 s apart, with
 30–60 s gaps between distances. Fewer pictures than button presses were saved: presses during a save are
 dropped.
@@ -138,7 +138,7 @@ A ±2.5 % scale error moves a clay near the bore line by under a pixel; it mostl
 
 Do these in order: the lens position changes f, so measure only after the final focus.
 
-1. **Focus, then lock.** `tbot focus --stream` (now caps auto-exposure at 20 ms / gain 4 for a clean score).
+1. **Focus, then lock.** `trueshot focus --stream` (now caps auto-exposure at 20 ms / gain 4 for a clean score).
    Aim at detail ~50–60 ft away, turn the lens a few degrees at a time, find the peak `focus` number, lock the
    nut, confirm the number holds. Screw **in** = focus farther; ~1/13 turn moves focus from 10 ft to 55 ft.
 2. **Target with real contrast in mono**: two strips of black tape on a white wall (or white on black)
@@ -147,7 +147,7 @@ Do these in order: the lens position changes f, so measure only after the final 
 3. **Distances**: 3–4 distances spanning ~20 to 60 ft (e.g. 20, 30, 45, 60 ft), measured as precisely as
    possible (laser measure ideal), always to the same points: front of the lens to the target face.
    Write down which snap numbers belong to which distance (or just keep ~30 s between distances).
-4. **Pictures**: camera mode (`tbotctl camera on`, arming button = picture). 3 shots per distance with the
+4. **Pictures**: camera mode (`trueshotctl camera on`, arming button = picture). 3 shots per distance with the
    target centred, plus a pair with it near the left and right edges (checks the zero-distortion assumption).
    Wait ~1 s between presses.
 5. **Fit**: measure the gap / square width in each picture with `fx_edges.edge` (sharp pictures), fit
@@ -164,19 +164,19 @@ Do these in order: the lens position changes f, so measure only after the final 
    ```
 
    with `F_HALF = F_FULL / 2`. `CameraModel.from_calibration` rescales it to any other size with the same
-   aspect. Then `tbot doctor --config config/local.toml` (the intrinsics warning disappears).
-7. **Then the laser boresight** (`docs/RANGE_DAY.md` §A) and `tbotctl preflight`.
+   aspect. Then `trueshot doctor --config config/local.toml` (the intrinsics warning disappears).
+7. **Then the laser boresight** (`docs/RANGE_DAY.md` §A) and `trueshotctl preflight`.
 
 ## 6. Tools and where things are
 
 | What | Where |
 |---|---|
-| Camera mode (button = picture, power-up service) | `tbot snap`, `tbotctl camera on|off`; pictures in `~/TBOT/software/snaps/` on the Pi |
-| Fetch pictures | `scp "pi@tbot.local:TBOT/software/snaps/*" <dir>` (SSH: dedicated known_hosts, see `pi/README.md`) |
-| Focus aid | `tbot focus --stream` → `http://<pi>:8080/` (stop camera mode first: `tbotctl camera off` or `sudo systemctl stop tbot-camera`) |
+| Camera mode (button = picture, power-up service) | `trueshot snap`, `trueshotctl camera on|off`; pictures in `~/TrueShot/software/snaps/` on the Pi |
+| Fetch pictures | `scp "pi@trueshot.local:TrueShot/software/snaps/*" <dir>` (SSH: dedicated known_hosts, see `pi/README.md`) |
+| Focus aid | `trueshot focus --stream` → `http://<pi>:8080/` (stop camera mode first: `trueshotctl camera off` or `sudo systemctl stop trueshot-camera`) |
 | Measurement scripts | `calib_data/fx_2026-11-16/`: `fx_edges.py` (sub-pixel edge), `fx_measure.py` and `fx_more.py` (set 1, run from that folder), `fx3_measure.py` (set 2, 50 % crossings) |
-| Camera model | `tbot/optics.py` `CameraModel.nominal / from_calibration` |
+| Camera model | `trueshot/optics.py` `CameraModel.nominal / from_calibration` |
 | Optics notes | `docs/OPTICS.md` §3 (12 mm numbers) |
 
-Pi state at handoff: camera mode **disabled** at power-up (range state: nothing auto-starts), `tbot focus
+Pi state at handoff: camera mode **disabled** at power-up (range state: nothing auto-starts), `trueshot focus
 --stream` running for refocusing, auto-exposure on by default (pipeline cap 500 µs, then gain to 8).

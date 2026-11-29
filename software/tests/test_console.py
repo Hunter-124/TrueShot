@@ -1,4 +1,4 @@
-"""TBOT Console back end: config editing that keeps comments, schema, bore-laser ring fit, session indexing."""
+"""TrueShot Console back end: config editing that keeps comments, schema, bore-laser ring fit, session indexing."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tbot.console import sessions, tomledit, twist
+from trueshot.console import sessions, tomledit, twist
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -130,7 +130,7 @@ def test_shot_placed_by_seq_not_telemetry_line():
 
 def test_key_frame_prefers_the_shot_then_best_p_hit():
     pytest.importorskip("cv2")
-    from tbot.console.thumbs import key_frame
+    from trueshot.console.thumbs import key_frame
 
     rows = [(s, 0, 1000 * s) for s in range(10, 20)]
     tele = {12: {"decision": {"p_hit": 0.3}}, 15: {"decision": {"p_hit": 0.6}}, 17: {"fired": True}}
@@ -142,7 +142,7 @@ def test_key_frame_prefers_the_shot_then_best_p_hit():
 
 def test_press_recording_switch_wins_over_the_service_script(tmp_path, monkeypatch):
     """The Console's Press recording switch is record.mode in local.toml; the service script must not override it."""
-    from tbot.config import load_config
+    from trueshot.config import load_config
 
     default_text = (ROOT / "config" / "default.toml").read_text()
     schema = tomledit.parse_schema(default_text, "")
@@ -151,11 +151,11 @@ def test_press_recording_switch_wins_over_the_service_script(tmp_path, monkeypat
     off = tomledit.patch_text("", {"record.mode": tomledit.coerce("off", "armed", "record.mode")}, set())
     local = tmp_path / "local.toml"
     local.write_text(off)
-    monkeypatch.setenv("TBOT_LOCAL_CONFIG", str(local))
+    monkeypatch.setenv("TRUESHOT_LOCAL_CONFIG", str(local))
     assert load_config().record.mode == "off"
     back = tomledit.patch_text(off, {}, {"record.mode"})
     local.write_text(back)
     assert load_config().record.mode == "armed"
-    script = (ROOT / "scripts" / "tbot-run.sh").read_text()
+    script = (ROOT / "scripts" / "trueshot-run.sh").read_text()
     assert "--record" not in [ln.split("#")[0] for ln in script.splitlines() if "args=(" in ln][0]
     assert "args+=(--record" not in script

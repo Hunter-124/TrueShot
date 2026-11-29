@@ -6,10 +6,10 @@ import math
 
 import numpy as np
 
-from tbot.config import load_config
-from tbot.fire.engagement import Engagement
-from tbot.types import FireDecision, Track
-from tbot.vision.tracker import ClayTracker
+from trueshot.config import load_config
+from trueshot.fire.engagement import Engagement
+from trueshot.types import FireDecision, Track
+from trueshot.vision.tracker import ClayTracker
 
 MS = 1_000_000
 

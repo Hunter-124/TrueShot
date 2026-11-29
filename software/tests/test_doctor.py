@@ -4,7 +4,7 @@ import json
 import numpy as np
 import cv2
 
-from tbot.tools import doctor
+from trueshot.tools import doctor
 
 
 def _run(capsys, tmp_path, *sets):
@@ -59,7 +59,7 @@ def test_json_and_missing_bench_warning(capsys, tmp_path):
     assert report["status"] == "WARN"
     row = next(c for c in report["checks"] if c["group"] == "Processing" and c["name"] == "bench")
     assert row["status"] == "WARN"
-    assert "run tbot bench on the Pi" in row["hint"]
+    assert "run trueshot bench on the Pi" in row["hint"]
 
 
 def test_pq12_conflicts_only_when_selected(capsys, tmp_path):

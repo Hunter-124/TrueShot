@@ -7,15 +7,15 @@ import time
 import numpy as np
 import pytest
 
-from tbot.app.record import SUMMARY_JSON, TELEMETRY_JSONL, RingRecorder
-from tbot.app.run import Pipeline
-from tbot.camera import open_source
-from tbot.config import Calibration, load_config
-from tbot.hw.gpio import SimGpio
-from tbot.optics import CameraModel, MountModel
-from tbot.types import Frame
-from tbot.vision.clutter import StaticFilter
-from tbot.vision.detector import ClayDetector
+from trueshot.app.record import SUMMARY_JSON, TELEMETRY_JSONL, RingRecorder
+from trueshot.app.run import Pipeline
+from trueshot.camera import open_source
+from trueshot.config import Calibration, load_config
+from trueshot.hw.gpio import SimGpio
+from trueshot.optics import CameraModel, MountModel
+from trueshot.types import Frame
+from trueshot.vision.clutter import StaticFilter
+from trueshot.vision.detector import ClayDetector
 
 
 def _cfg(tmp_path, **sets):
@@ -131,7 +131,7 @@ def test_pipeline_press_becomes_a_session_with_an_annotated_clip(tmp_path, engin
 
 
 def test_draw_record_matches_the_live_overlay_inputs():
-    from tbot.app import overlay
+    from trueshot.app import overlay
 
     cfg = load_config()
     cam = CameraModel.nominal(cfg, 640, 400)
@@ -277,7 +277,7 @@ def test_pipeline_arms_the_scenery_filter_only_with_a_real_attitude(tmp_path):
             tele = pipe.step()
         assert pipe.detector.candidate_filter is not None and tele["static"] is not None
     cfg.imu.enabled = False
-    from tbot.imu.mpu6050 import NullImu
+    from trueshot.imu.mpu6050 import NullImu
 
     pipe = Pipeline(cfg, calib, open_source("synthetic:skeet_crossing", cfg, calib), gpio=SimGpio(), imu=NullImu())
     with pipe:
@@ -288,7 +288,7 @@ def test_pipeline_arms_the_scenery_filter_only_with_a_real_attitude(tmp_path):
 
 # ------------------------------------------------------------------------------------- sensor process
 def test_sensor_process_delivers_the_same_frames_and_imu(tmp_path):
-    from tbot.camera.proc import SensorProcess
+    from trueshot.camera.proc import SensorProcess
 
     cfg = _cfg(tmp_path, **{"camera.fps": 50.0})
     calib = Calibration(dir=tmp_path / "calib")

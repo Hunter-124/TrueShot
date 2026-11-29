@@ -7,11 +7,11 @@ import random
 
 import pytest
 
-from tbot.config import LatencyBudget, load_config
-from tbot.fire.ballistics import ShotModel
-from tbot.fire.policy import FirePolicy
-from tbot.fire.solver import FireSolver, _hit_probability, _hit_probability_quad
-from tbot.optics import MountModel
+from trueshot.config import LatencyBudget, load_config
+from trueshot.fire.ballistics import ShotModel
+from trueshot.fire.policy import FirePolicy
+from trueshot.fire.solver import FireSolver, _hit_probability, _hit_probability_quad
+from trueshot.optics import MountModel
 
 S = 1_000_000_000
 

@@ -33,7 +33,7 @@ three clips: 407 frames, all registered (pycolmap, 1.23 px mean reprojection), B
 
 | File | Contents |
 |---|---|
-| `gun_scan_gunframe_mm.ply` | colored mesh in the TBOT gun frame (mm), registered to `cad/refs/gun/gun_body` (690k triangles) |
+| `gun_scan_gunframe_mm.ply` | colored mesh in the TrueShot gun frame (mm), registered to `cad/refs/gun/gun_body` (690k triangles) |
 | `gun_scan_gunframe_mm_400k.stl` | the same, decimated to 400k triangles for CAD import |
 | `gun_scan_matframe_mm.ply` | the mesh in the ChArUco mat frame (mm), before registration |
 | `gun_scan_report.json` | scale, registration transform, scan-vs-`gun_body` deviation per 25 mm station, side profile per 10 mm, coverage |

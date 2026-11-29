@@ -1,4 +1,4 @@
-"""The detector's native front end (tbot_front_* and tbot_noise_sigma in tbot/vision/_measure.c) gives exactly what
+"""The detector's native front end (trueshot_front_* and trueshot_noise_sigma in trueshot/vision/_measure.c) gives exactly what
 the OpenCV / NumPy code it replaces gives: the same components with the same numbers, the same stands-alone
 verdicts, the same box means and the same noise sigma.
 
@@ -11,8 +11,8 @@ import cv2
 import numpy as np
 import pytest
 
-from tbot.vision import _native
-from tbot.vision import detector as D
+from trueshot.vision import _native
+from trueshot.vision import detector as D
 
 pytestmark = pytest.mark.skipif(_native.front_kernel() is None,
                                 reason=f"native front end: {_native.status} / {_native.front_status}")

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1235.841mm" height="399.489mm" viewBox="0 0 1235.841 399.489" font-family="monospace" font-size="3">
-<title>HARNESS TBOT external trigger-set runs (module exits -&gt; servo / button) (tbot_trigger_ext) - FORMBOARD scale 1:1 - dimensions mm, true 3D bundle lengths</title>
+<title>HARNESS TrueShot external trigger-set runs (module exits -&gt; servo / button) (tbot_trigger_ext) - FORMBOARD scale 1:1 - dimensions mm, true 3D bundle lengths</title>
 <rect x="0" y="0" width="1235.841" height="399.489" fill="#ffffff"/>
-<text x="10" y="16" font-weight="bold">HARNESS TBOT external trigger-set runs (module exits -&gt; servo / button) (tbot_trigger_ext) - FORMBOARD scale 1:1 - dimensions mm, true 3D bundle lengths</text>
+<text x="10" y="16" font-weight="bold">HARNESS TrueShot external trigger-set runs (module exits -&gt; servo / button) (tbot_trigger_ext) - FORMBOARD scale 1:1 - dimensions mm, true 3D bundle lengths</text>
 <line data-segment="s1" data-length-mm="572.96" x1="83.1" y1="71.346" x2="656.06" y2="71.346" stroke="#202020" stroke-width="3.2" stroke-linecap="butt"/>
 <text x="365.08" y="68.146">573.0</text>
 <line data-segment="s2" data-length-mm="458.152" x1="1156.341" y1="71.346" x2="698.189" y2="71.346" stroke="#202020" stroke-width="2.286" stroke-linecap="butt"/>

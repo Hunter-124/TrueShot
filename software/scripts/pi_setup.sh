@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# TBOT Raspberry Pi provisioning. Idempotent: run it as often as you like.
+# TrueShot Raspberry Pi provisioning. Idempotent: run it as often as you like.
 #
-#   cd ~/TBOT/software && sudo ./scripts/pi_setup.sh
+#   cd ~/TrueShot/software && sudo ./scripts/pi_setup.sh
 #
 # Installs the apt packages the Pi path needs, enables the OV9281 camera overlay, I2C (400 kHz),
 # hardware PWM0 on GPIO18 and the serial console in config.txt, puts the invoking user in the
-# video/gpio/i2c groups, creates ~/tbot-venv (--system-site-packages, so apt's OpenCV/numpy/
-# picamera2/lgpio are used) with TBOT installed editable, and builds the detector's native kernel.
+# video/gpio/i2c groups, creates ~/trueshot-venv (--system-site-packages, so apt's OpenCV/numpy/
+# picamera2/lgpio are used) with TrueShot installed editable, and builds the detector's native kernel.
 set -euo pipefail
 
-BLOCK_BEGIN="# --- tbot ---"
-BLOCK_END="# --- end tbot ---"
+BLOCK_BEGIN="# --- trueshot ---"
+BLOCK_END="# --- end trueshot ---"
 
 # Lines that must exist exactly once, inside our block, in config.txt.
 CONFIG_LINES=(
@@ -57,8 +57,8 @@ REBOOT_NEEDED=0
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 SOFTWARE_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
-[[ -f "${SOFTWARE_DIR}/pyproject.toml" && -d "${SOFTWARE_DIR}/tbot" ]] ||
-	die "${SOFTWARE_DIR} is not the TBOT software directory (no pyproject.toml / tbot/)"
+[[ -f "${SOFTWARE_DIR}/pyproject.toml" && -d "${SOFTWARE_DIR}/trueshot" ]] ||
+	die "${SOFTWARE_DIR} is not the TrueShot software directory (no pyproject.toml / trueshot/)"
 
 MODEL_FILE=/proc/device-tree/model
 [[ -r ${MODEL_FILE} ]] || die "no ${MODEL_FILE}: this is not a Raspberry Pi"
@@ -76,7 +76,7 @@ fi
 	die "cannot determine the non-root user to set up; run via sudo from your own login"
 TARGET_HOME="$(getent passwd "${TARGET_USER}" | cut -d: -f6)"
 [[ -d ${TARGET_HOME} ]] || die "no home directory for ${TARGET_USER}"
-VENV_DIR="${TARGET_HOME}/tbot-venv"
+VENV_DIR="${TARGET_HOME}/trueshot-venv"
 
 info "${MODEL}"
 note "software : ${SOFTWARE_DIR}"
@@ -111,7 +111,7 @@ done
 # https://www.raspberrypi.com/documentation/computers/config_txt.html
 info "firmware config: ${CONFIG_TXT}"
 
-BACKUP="${CONFIG_TXT}.tbot-backup"
+BACKUP="${CONFIG_TXT}.trueshot-backup"
 if [[ -e ${BACKUP} ]]; then
 	note "backup already exists: ${BACKUP}"
 else
@@ -128,15 +128,15 @@ awk -v b="${BLOCK_BEGIN}" -v e="${BLOCK_END}" '
 	$0 == b { if (inside) exit 1; inside = 1; next }
 	$0 == e { if (!inside) exit 1; inside = 0 }
 	END { if (inside) exit 1 }
-' "${CONFIG_TXT}" || die "unbalanced tbot block in ${CONFIG_TXT}; repair it before rerunning"
-# Drop the previous tbot block and comment out conflicting settings elsewhere.
+' "${CONFIG_TXT}" || die "unbalanced trueshot block in ${CONFIG_TXT}; repair it before rerunning"
+# Drop the previous trueshot block and comment out conflicting settings elsewhere.
 awk -v b="${BLOCK_BEGIN}" -v e="${BLOCK_END}" '
 	$0 == b { skip = 1; next }
 	$0 == e { skip = 0; next }
 	!skip   { print }
 ' "${CONFIG_TXT}" |
 	awk -v re="${CONFLICT_RE}" '
-		$0 ~ re { print "#tbot# " $0; next }
+		$0 ~ re { print "#trueshot# " $0; next }
 		        { print }
 	' >"${STRIPPED}"
 
@@ -155,7 +155,7 @@ awk 'BEGIN { blanks = 0 }
 } >>"${NEW_CONFIG}"
 
 if cmp -s "${NEW_CONFIG}" "${CONFIG_TXT}"; then
-	info "config.txt already has the tbot block"
+	info "config.txt already has the trueshot block"
 else
 	cat -- "${NEW_CONFIG}" >"${CONFIG_TXT}" # rewrite in place: keeps owner and mode
 	info "config.txt updated (${#CONFIG_LINES[@]} settings)"
@@ -165,7 +165,7 @@ fi
 # --------------------------------------------------------------------------- i2c-dev
 # dtparam=i2c_arm=on only binds the controller; /dev/i2c-1 (smbus, i2cdetect) needs the i2c-dev
 # module, which raspi-config normally adds. Measured on Trixie 2026-10-06 Lite: no /dev/i2c-* without it.
-I2C_DEV_CONF=/etc/modules-load.d/tbot-i2c-dev.conf
+I2C_DEV_CONF=/etc/modules-load.d/trueshot-i2c-dev.conf
 if [[ -f ${I2C_DEV_CONF} ]] || grep -qsx 'i2c-dev' /etc/modules /etc/modules-load.d/*.conf; then
 	note "i2c-dev already loaded at boot"
 else
@@ -197,7 +197,7 @@ else
 	runuser -u "${TARGET_USER}" -- python3 -m venv --system-site-packages "${VENV_DIR}"
 fi
 
-info "installing tbot (editable, --no-deps) into ${VENV_DIR}"
+info "installing trueshot (editable, --no-deps) into ${VENV_DIR}"
 if ! runuser -u "${TARGET_USER}" -- "${VENV_DIR}/bin/pip" install --no-deps -e "${SOFTWARE_DIR}"; then
 	note "retrying without build isolation (no network / no PyPI)"
 	runuser -u "${TARGET_USER}" -- "${VENV_DIR}/bin/pip" install \
@@ -206,11 +206,11 @@ if ! runuser -u "${TARGET_USER}" -- "${VENV_DIR}/bin/pip" install --no-deps -e "
 fi
 
 # --------------------------------------------------------------------------- native kernel
-# The detector's per-candidate measurement in C (tbot/vision/_measure.c). Optional: without the library the
+# The detector's per-candidate measurement in C (trueshot/vision/_measure.c). Optional: without the library the
 # Python loop runs instead (same detections, ~6 ms a candidate on a Pi 3B instead of well under 1 ms).
 info "building the native measurement kernel"
 if runuser -u "${TARGET_USER}" -- "${SCRIPT_DIR}/build_native.sh"; then
-	"${VENV_DIR}/bin/python" -c 'from tbot.vision import _native; assert _native.kernel() is not None, _native.status' ||
+	"${VENV_DIR}/bin/python" -c 'from trueshot.vision import _native; assert _native.kernel() is not None, _native.status' ||
 		note "the kernel was built but does not load; the detector uses its Python path"
 else
 	note "build failed; the detector uses its Python path (rerun scripts/build_native.sh to retry)"
@@ -238,18 +238,18 @@ if ((REBOOT_NEEDED)); then
   1. sudo reboot                        # config.txt / group changes need it
   2. rpicam-hello --list-cameras        # the OV9281 must appear (1280x800 mono)
   3. sudo i2cdetect -y 1                # the MPU-6050 must answer at 0x68
-  4. ${VENV_DIR}/bin/tbot run --stream
+  4. ${VENV_DIR}/bin/trueshot run --stream
 EOF
 else
 	cat <<EOF
   1. rpicam-hello --list-cameras        # the OV9281 must appear (1280x800 mono)
   2. sudo i2cdetect -y 1                # the MPU-6050 must answer at 0x68
-  3. ${VENV_DIR}/bin/tbot run --stream
+  3. ${VENV_DIR}/bin/trueshot run --stream
 EOF
 fi
 cat <<EOF
 
 Then open http://\$(hostname).local:8080/ from the laptop (docs/PROTOTYPING.md), and work through
 docs/CALIBRATION.md. The pipeline is a dry run until fire.live is set: it never drives the trigger.
-Add ${VENV_DIR}/bin to PATH if you want to type just 'tbot'.
+Add ${VENV_DIR}/bin to PATH if you want to type just 'trueshot'.
 EOF

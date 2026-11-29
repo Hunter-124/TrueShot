@@ -7,8 +7,8 @@ import json
 import numpy as np
 import pytest
 
-from tbot.config import load_config
-from tbot.tools import bench, latency_camera, latency_report
+from trueshot.config import load_config
+from trueshot.tools import bench, latency_camera, latency_report
 
 FPS = 120.0
 PERIOD_NS = int(round(1e9 / FPS))
@@ -108,7 +108,7 @@ def test_parse_roi_rejects_bad_input():
 
 # ------------------------------------------------------------------------------------ sim LED camera
 def _sim_rig():
-    from tbot.hw.gpio import SimGpio
+    from trueshot.hw.gpio import SimGpio
 
     cfg = load_config(sets=["camera.width=320", "camera.height=200", f"camera.fps={FPS}",
                             f"camera.exposure_us={EXPOSURE_US}"])
@@ -195,7 +195,7 @@ def test_latency_camera_keeps_a_tighter_offset_from_disk(tmp_path, capsys):
 
 
 def test_latency_camera_sim_feeds_the_latency_budget(tmp_path):
-    from tbot.config import load_calibration
+    from trueshot.config import load_calibration
 
     assert latency_camera.main(
         ["--sim", "--trials", "12", "--calib-dir", str(tmp_path), "--json",
@@ -316,7 +316,7 @@ def test_bench_times_every_stage_and_writes_bench_json(tmp_path, capsys):
 
 
 def test_run_bench_returns_stats_without_writing(tmp_path):
-    from tbot.config import load_calibration
+    from trueshot.config import load_calibration
 
     cfg = load_config(sets=[f"paths.calib_dir={tmp_path}", "camera.width=320", "camera.height=200"])
     calib = load_calibration(cfg)
@@ -328,7 +328,7 @@ def test_run_bench_returns_stats_without_writing(tmp_path):
 
 
 def test_budget_labels_an_operator_estimate_as_estimate(tmp_path):
-    from tbot.config import LatencyBudget
+    from trueshot.config import LatencyBudget
     cfg = load_config()
     est = {"actuator": {"servo": {"cmd_to_break_ms": {"mean": 80.0, "std": 2.5}, "method": "manual estimate"}}}
     budget = LatencyBudget.from_config(cfg, est)

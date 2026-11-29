@@ -1,4 +1,4 @@
-"""Debug overlay (tbot.app.overlay): HUD, marks, old/sparse telemetry records, cost."""
+"""Debug overlay (trueshot.app.overlay): HUD, marks, old/sparse telemetry records, cost."""
 
 import json
 import math
@@ -8,9 +8,9 @@ import time
 import numpy as np
 import pytest
 
-from tbot.app import overlay
-from tbot.config import load_config
-from tbot.optics import CameraModel, MountModel
+from trueshot.app import overlay
+from trueshot.config import load_config
+from trueshot.optics import CameraModel, MountModel
 
 
 @pytest.fixture(scope="module")
@@ -20,7 +20,7 @@ def rig():
 
 
 def _record(**over):
-    """A busy record in today's format (tbot.app.run Pipeline.step), JSON round-tripped like telemetry.jsonl."""
+    """A busy record in today's format (trueshot.app.run Pipeline.step), JSON round-tripped like telemetry.jsonl."""
     rec = {
         "seq": 3, "armed": True, "fired": False, "live": False, "imu_ready": True, "shots": 2, "fps": 49.5,
         "age_ms": 31.0, "n_detections": 2, "dropped": 4, "exposure_us": 420.0, "gain": 1.5,

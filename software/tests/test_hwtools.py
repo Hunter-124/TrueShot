@@ -1,4 +1,4 @@
-"""Pi health decoding, `tbot hwcheck` verdicts and the `tbot jog` bench REPL (no hardware)."""
+"""Pi health decoding, `trueshot hwcheck` verdicts and the `trueshot jog` bench REPL (no hardware)."""
 
 from __future__ import annotations
 
@@ -9,19 +9,19 @@ import time
 import numpy as np
 import pytest
 
-from tbot.config import Calibration, load_calibration, load_config
-from tbot.hw import health as health_mod
-from tbot.hw.arming import ArmingSwitch
-from tbot.hw.gpio import SimGpio, SimPwm
-from tbot.tools import hwcheck, jog
-from tbot.tools.hwcheck import FAIL, PASS, SKIP, WARN, CheckEnv
-from tbot.types import ImuSample
+from trueshot.config import Calibration, load_calibration, load_config
+from trueshot.hw import health as health_mod
+from trueshot.hw.arming import ArmingSwitch
+from trueshot.hw.gpio import SimGpio, SimPwm
+from trueshot.tools import hwcheck, jog
+from trueshot.tools.hwcheck import FAIL, PASS, SKIP, WARN, CheckEnv
+from trueshot.types import ImuSample
 
 DEBOUNCE_MS = 20.0
 G = 9.80665
 
 GOOD_CONFIG_TXT = """\
-# tbot block
+# trueshot block
 camera_auto_detect=0
 dtoverlay=ov9281
 dtparam=i2c_arm=on
@@ -242,7 +242,7 @@ def test_calibration_check_on_an_empty_directory(tmp_path):
     cfg.paths.calib_dir = str(tmp_path / "calib")
     result = hwcheck.check_calibration(cfg, Calibration(dir=tmp_path / "calib"), off_pi_env(tmp_path))
     assert result.status == WARN
-    assert "tbot calib-intrinsics" in result.hint
+    assert "trueshot calib-intrinsics" in result.hint
     assert all(not f["exists"] for f in result.data["files"].values())
 
 
@@ -736,7 +736,7 @@ def test_servo_jog_test_and_save_refuse_without_travel_limits():
 
 
 def test_servo_jog_save_round_trips_through_local_toml(monkeypatch, tmp_path):
-    monkeypatch.setenv("TBOT_LOCAL_CONFIG", str(tmp_path / "local.toml"))
+    monkeypatch.setenv("TRUESHOT_LOCAL_CONFIG", str(tmp_path / "local.toml"))
     cfg, gpio, arming, pwm, repl, log = build_servo_jog()
     try:
         arm(gpio, cfg, arming)
@@ -791,7 +791,7 @@ def test_pq12_jog_release_aborts_the_extend_and_never_shoots_through():
 
 
 def test_pq12_jog_test_cycle_and_swap_persist(monkeypatch, tmp_path):
-    monkeypatch.setenv("TBOT_LOCAL_CONFIG", str(tmp_path / "local.toml"))
+    monkeypatch.setenv("TRUESHOT_LOCAL_CONFIG", str(tmp_path / "local.toml"))
     cfg, gpio, arming, repl, log = build_pq12_jog()
     pin_e, pin_r = cfg.actuator.pq12.pin_extend, cfg.actuator.pq12.pin_retract
     try:
@@ -823,16 +823,16 @@ def test_jog_main_runs_a_command_list_on_the_sim_backend(capsys):
 def test_jog_main_refuses_an_actuator_it_cannot_jog(capsys):
     code = jog.main(["--set", "actuator.type=sim"])
     assert code == 2
-    assert "tbot jog servo" in capsys.readouterr().err
+    assert "trueshot jog servo" in capsys.readouterr().err
 
 
-# ------------------------------------------------------------------ tbot find-break
+# ------------------------------------------------------------------ trueshot find-break
 def test_find_break_stops_at_the_first_knock_and_shifts_the_whole_calibration(tmp_path):
     from types import SimpleNamespace
 
     import numpy as np
 
-    from tbot.tools import find_break as fb
+    from trueshot.tools import find_break as fb
 
     class Pwm:
         def __init__(self):
@@ -882,7 +882,7 @@ def test_find_break_reports_nothing_when_the_hammer_is_down():
 
     import numpy as np
 
-    from tbot.tools import find_break as fb
+    from trueshot.tools import find_break as fb
 
     class Pwm:
         us = None

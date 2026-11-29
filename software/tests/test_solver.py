@@ -18,12 +18,12 @@ import math
 import numpy as np
 import pytest
 
-from tbot.config import LatencyBudget, load_config
-from tbot.fire.ballistics import ShotModel
-from tbot.fire.solver import FireSolver, _hit_probability
-from tbot.optics import CameraModel, MountModel, azel_to_dir
-from tbot.types import Detection
-from tbot.vision.tracker import ClayTracker
+from trueshot.config import LatencyBudget, load_config
+from trueshot.fire.ballistics import ShotModel
+from trueshot.fire.solver import FireSolver, _hit_probability
+from trueshot.optics import CameraModel, MountModel, azel_to_dir
+from trueshot.types import Detection
+from trueshot.vision.tracker import ClayTracker
 
 W, H = 640, 400
 FPS = 120.0

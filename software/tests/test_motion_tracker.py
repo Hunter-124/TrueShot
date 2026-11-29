@@ -14,11 +14,11 @@ import time
 import numpy as np
 import pytest
 
-from tbot.config import load_config
-from tbot.optics import CameraModel, MountModel, azel_to_dir
-from tbot.types import Detection
-from tbot.vision.tracker3d import CartesianClayTracker, make_tracker
-from tbot.vision.tracker_motion import MotionTracker
+from trueshot.config import load_config
+from trueshot.optics import CameraModel, MountModel, azel_to_dir
+from trueshot.types import Detection
+from trueshot.vision.tracker3d import CartesianClayTracker, make_tracker
+from trueshot.vision.tracker_motion import MotionTracker
 
 W, H = 640, 400
 FPS = 50.0

@@ -9,9 +9,9 @@ import time
 import numpy as np
 import pytest
 
-from tbot.config import Calibration, load_config
-from tbot.imu.attitude import AttitudeEstimator, FixedAttitude, exp_so3, log_so3
-from tbot.imu.mpu6050 import (
+from trueshot.config import Calibration, load_config
+from trueshot.imu.attitude import AttitudeEstimator, FixedAttitude, exp_so3, log_so3
+from trueshot.imu.mpu6050 import (
     ACCEL_LSB_PER_G,
     G_MPS2,
     GYRO_LSB_PER_DPS,
@@ -26,8 +26,8 @@ from tbot.imu.mpu6050 import (
     parse_fifo,
     sample_rate_div,
 )
-from tbot.tools.calib_imu import estimate_time_offset_s, kabsch
-from tbot.types import ImuSample
+from trueshot.tools.calib_imu import estimate_time_offset_s, kabsch
+from trueshot.types import ImuSample
 
 REG_SMPLRT_DIV = 0x19
 REG_CONFIG = 0x1A
@@ -564,7 +564,7 @@ def test_attitude_alpha_recovers_a_constant_angular_acceleration():
 
 
 def test_is_still_pose_needs_a_held_new_pose():
-    from tbot.tools.calib_imu import is_still_pose
+    from trueshot.tools.calib_imu import is_still_pose
 
     rng = np.random.default_rng(0)
     bias = np.array([0.01, 0.1, 0.0])

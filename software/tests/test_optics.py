@@ -1,4 +1,4 @@
-"""Behaviour of tbot.optics: projection, mount geometry, barrel masking, helpers."""
+"""Behaviour of trueshot.optics: projection, mount geometry, barrel masking, helpers."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ import cv2
 import numpy as np
 import pytest
 
-from tbot.config import Calibration, load_config
-from tbot.optics import (
+from trueshot.config import Calibration, load_config
+from trueshot.optics import (
     CameraModel,
     MountModel,
     azel_to_dir,

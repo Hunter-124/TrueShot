@@ -15,8 +15,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from tbot.calrig import analysis as A
-from tbot.calrig.synth import NOMINAL_R_GUN_IMU, rot_about, write_synthetic_run
+from trueshot.calrig import analysis as A
+from trueshot.calrig.synth import NOMINAL_R_GUN_IMU, rot_about, write_synthetic_run
 
 BIAS = np.array([0.0061, -0.0037, 0.0021])
 SCALE_ERR = (0.015, -0.02, 0.01)
@@ -264,8 +264,8 @@ def test_propose_single_run_and_apply(upright, tmp_path):
     assert on_disk["gyro_bias_rad_s"] == pytest.approx(prop["gyro_bias_rad_s"])
     assert "_blocked" not in on_disk and "created" in on_disk
 
-    from tbot.config import load_config
-    from tbot.imu.mpu6050 import ImuCalibration
+    from trueshot.config import load_config
+    from trueshot.imu.mpu6050 import ImuCalibration
     ic = ImuCalibration.from_config(load_config(), SimpleNamespace(imu=on_disk))
     assert ic.time_offset_ns == prop["time_offset_ns"]
     assert ic.gyro_bias_rad_s == pytest.approx(on_disk["gyro_bias_rad_s"])

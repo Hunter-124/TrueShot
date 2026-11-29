@@ -12,11 +12,11 @@ import math
 import numpy as np
 import pytest
 
-from tbot.config import load_config
-from tbot.optics import CameraModel, MountModel, azel_to_dir
-from tbot.types import Detection
-from tbot.vision.tracker import ClayTracker  # noqa: F401
-from tbot.vision.tracker3d import make_tracker
+from trueshot.config import load_config
+from trueshot.optics import CameraModel, MountModel, azel_to_dir
+from trueshot.types import Detection
+from trueshot.vision.tracker import ClayTracker  # noqa: F401
+from trueshot.vision.tracker3d import make_tracker
 
 W, H = 640, 400
 FPS = 120.0
@@ -340,9 +340,9 @@ def test_cartesian_angular_rate_and_range_follow_the_3d_state():
 
 
 def test_native_filter_step_matches_the_numpy_reference():
-    """vision/_measure.c tbot_track_predict / tbot_track_update against the NumPy code they replace: the same
+    """vision/_measure.c trueshot_track_predict / trueshot_track_update against the NumPy code they replace: the same
     tracks, to rounding, over a crossing clay with a second object in view (2- and 3-row updates, new tracks)."""
-    from tbot.vision import _native
+    from trueshot.vision import _native
 
     if _native.track_kernel() is None:
         pytest.skip(f"native tracker step: {_native.track_status}")
@@ -413,8 +413,8 @@ def _recorded(name):
     import json
     from pathlib import Path
 
-    from tbot.config import _build, Config
-    from tbot.tools.score import _fill
+    from trueshot.config import _build, Config
+    from trueshot.tools.score import _fill
     import dataclasses
 
     d = json.loads((Path(__file__).parent / "data" / "range_2026-11-19_clutter.json").read_text())[name]

@@ -1,8 +1,8 @@
-"""CSI lane monitor (tbot.tools.csi_lanes): pure decoding, on histograms measured on the rig 2026-11-16."""
+"""CSI lane monitor (trueshot.tools.csi_lanes): pure decoding, on histograms measured on the rig 2026-11-16."""
 
 from __future__ import annotations
 
-from tbot.tools import csi_lanes as cl
+from trueshot.tools import csi_lanes as cl
 
 # Sensor streaming, link down: data lanes burst (both wires low ~8 %), clock wire B never goes low.
 CLK_FAULT = {0xE0000005: 71102, 0x65000005: 7257, 0x60000005: 68, 0xE5000005: 40, 0xED000005: 10}

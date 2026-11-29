@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from tbot.tools.tune import candidate_metrics, candidates, objective, pareto_front, parse_grid
+from trueshot.tools.tune import candidate_metrics, candidates, objective, pareto_front, parse_grid
 
 
 def test_grid_parsing_and_sampling():

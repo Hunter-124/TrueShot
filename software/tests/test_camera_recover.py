@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from tbot.camera.recover import RecoveringSource
-from tbot.types import Frame
+from trueshot.camera.recover import RecoveringSource
+from trueshot.types import Frame
 
 
 class FakeClock:

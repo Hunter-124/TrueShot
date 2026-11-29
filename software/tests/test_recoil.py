@@ -1,4 +1,4 @@
-"""Recoil detection from the IMU and `tbot latency-recoil`."""
+"""Recoil detection from the IMU and `trueshot latency-recoil`."""
 
 from __future__ import annotations
 
@@ -7,12 +7,12 @@ import json
 import numpy as np
 import pytest
 
-from tbot.app.run import Pipeline
-from tbot.camera import open_source
-from tbot.config import load_calibration, load_config
-from tbot.fire.recoil import G_MPS2, RecoilDetector, summarise
-from tbot.tools import latency_recoil
-from tbot.types import ImuSample
+from trueshot.app.run import Pipeline
+from trueshot.camera import open_source
+from trueshot.config import load_calibration, load_config
+from trueshot.fire.recoil import G_MPS2, RecoilDetector, summarise
+from trueshot.tools import latency_recoil
+from trueshot.types import ImuSample
 
 MS = 1_000_000
 
@@ -150,7 +150,7 @@ def test_latency_recoil_tool_writes_the_measured_delay(tmp_path, capsys):
     assert (calib / "latency.prev.json").exists()
     # and the runtime budget now uses it, labelled as measured
     cfg.paths.calib_dir = str(calib)
-    from tbot.config import LatencyBudget
+    from trueshot.config import LatencyBudget
 
     budget = LatencyBudget.from_config(cfg, load_calibration(cfg).latency)
     assert budget.cmd_to_break_ms["servo"] == pytest.approx(106.0)

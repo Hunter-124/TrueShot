@@ -7,17 +7,17 @@ pi-pulls/
 /calib/
 *.pstats
 # native measurement kernel: built per machine by scripts/build_native.sh
-/tbot/vision/_measure*.so
-/tbot/vision/_measure*.dll
-/tbot/vision/_measure*.dylib
-/tbot/vision/_measure*.lib
-/tbot/vision/_measure*.exp
+/trueshot/vision/_measure*.so
+/trueshot/vision/_measure*.dll
+/trueshot/vision/_measure*.dylib
+/trueshot/vision/_measure*.lib
+/trueshot/vision/_measure*.exp
 /runs/
 /docs/sim_samples/*.mp4
-# TBOT Console: config backups, calibration-tool runs, the dev stand-in log
+# TrueShot Console: config backups, calibration-tool runs, the dev stand-in log
 config/backups/
 /calib_runs/
 /logs/
 config/console.json
-# benchmark runs of tbot vbench (large, and only reproducible with the recorded presses)
+# benchmark runs of trueshot vbench (large, and only reproducible with the recorded presses)
 /bench_data/results/

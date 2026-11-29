@@ -1,4 +1,4 @@
-"""tbot.bench: clays composited into recorded frames (inject) and the scores against truth (metrics)."""
+"""trueshot.bench: clays composited into recorded frames (inject) and the scores against truth (metrics)."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tbot.bench import inject, metrics
-from tbot.config import load_config
-from tbot.tools.score import rig_config
+from trueshot.bench import inject, metrics
+from trueshot.config import load_config
+from trueshot.tools.score import rig_config
 
 PRESS = Path(__file__).resolve().parents[1] / "field_data" / "2026-11-17-range" / "presses" / "20261117-104603-press"
 # frames.bin is in git LFS: without it the file is a pointer of a few hundred bytes

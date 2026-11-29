@@ -2,7 +2,7 @@
 
 Motorised yaw table that swings an **unloaded** gun so the gun-mounted MPU-6050 can be calibrated (gyro
 bias/scale, axis map, IMU time offset, lost-step check). Interface contract (pins, serial protocol, clock sync,
-run recording): [`../../docs/CALRIG_PROTOCOL.md`](../../docs/CALRIG_PROTOCOL.md). Host side: `software/tbot/calrig/`.
+run recording): [`../../docs/CALRIG_PROTOCOL.md`](../../docs/CALRIG_PROTOCOL.md). Host side: `software/trueshot/calrig/`.
 
 This firmware never touches any firing/trigger actuator code and must never be wired to one.
 

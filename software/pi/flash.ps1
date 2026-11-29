@@ -1,12 +1,12 @@
-# Flash Raspberry Pi OS onto the TBOT SD card and stage the first-boot files.
+# Flash Raspberry Pi OS onto the TrueShot SD card and stage the first-boot files.
 # Run elevated (raw disk writes need Administrator):
-#   powershell -ExecutionPolicy Bypass -File software\pi\flash.ps1 -DiskNumber 2 -Image <...>.img -Tarball <tbot-software.tar.gz>
+#   powershell -ExecutionPolicy Bypass -File software\pi\flash.ps1 -DiskNumber 2 -Image <...>.img -Tarball <trueshot-software.tar.gz>
 # It refuses any disk that is not a USB disk under 128 GB that is neither the boot nor the system disk.
 param(
     [Parameter(Mandatory)] [int] $DiskNumber,
     [Parameter(Mandatory)] [string] $Image,
     [string] $Tarball,
-    [string] $Log = "$env:TEMP\tbot-flash.log"
+    [string] $Log = "$env:TEMP\trueshot-flash.log"
 )
 $ErrorActionPreference = 'Stop'
 function Say($m) { $l = "$(Get-Date -Format HH:mm:ss) $m"; Write-Host $l; Add-Content -Path $Log -Value $l }
@@ -61,8 +61,8 @@ try {
 
     Copy-Item -Force (Join-Path $PSScriptRoot 'boot\user-data') (Join-Path $root 'user-data')
     Copy-Item -Force (Join-Path $PSScriptRoot 'boot\network-config') (Join-Path $root 'network-config')
-    if ($Tarball) { Copy-Item -Force $Tarball (Join-Path $root 'tbot-software.tar.gz') }
-    Say "first-boot files staged: $((Get-ChildItem $root -Name | Where-Object { $_ -in 'user-data','network-config','meta-data','tbot-software.tar.gz' }) -join ', ')"
+    if ($Tarball) { Copy-Item -Force $Tarball (Join-Path $root 'trueshot-software.tar.gz') }
+    Say "first-boot files staged: $((Get-ChildItem $root -Name | Where-Object { $_ -in 'user-data','network-config','meta-data','trueshot-software.tar.gz' }) -join ', ')"
     Say "DONE"
 } catch {
     Say "ERROR: $_"

@@ -3,8 +3,8 @@
 
 Works on press folders as the Pi records them (sessions/<date>-<time>-press/: frames.bin, frames.csv,
 telemetry.jsonl, events.jsonl, meta.json, summary.json, imu.csv). Picture source per press: the annotated
-clip <clips>/<HHMMSS>-press.mp4 made by `tbot clip` (frame n of the clip = row n of frames.csv), or the raw
-frames.bin when there is no clip. Needs numpy, opencv (cv2) and ffmpeg/ffprobe on PATH; does not import tbot.
+clip <clips>/<HHMMSS>-press.mp4 made by `trueshot clip` (frame n of the clip = row n of frames.csv), or the raw
+frames.bin when there is no clip. Needs numpy, opencv (cv2) and ffmpeg/ffprobe on PATH; does not import trueshot.
 
     python scripts/range_media.py table SESSIONS                      # markdown table: who fired, recoil, boots
     python scripts/range_media.py reel  SESSIONS --clips DIR --out reel.mp4
@@ -55,7 +55,7 @@ except ImportError:  # pragma: no cover
 
 EST = dt.timezone(dt.timedelta(hours=-5))
 SOUND_MPS = 343.0
-W, H = 1280, 800  # Pi picture size used everywhere (tbot clip --scale 2)
+W, H = 1280, 800  # Pi picture size used everywhere (trueshot clip --scale 2)
 
 
 # ----------------------------------------------------------------------------------------------- presses
@@ -811,7 +811,7 @@ def main(argv: list[str] | None = None) -> int:
 
     r = sub.add_parser("reel", help="highlight reel of the presses that fired")
     r.add_argument("sessions")
-    r.add_argument("--clips", help="folder of annotated clips <HHMMSS>-press.mp4 (tbot clip --scale 2)")
+    r.add_argument("--clips", help="folder of annotated clips <HHMMSS>-press.mp4 (trueshot clip --scale 2)")
     r.add_argument("--out", required=True)
     r.add_argument("--after")
     r.add_argument("--only", nargs="*", help="press names to include (default: every press that fired)")

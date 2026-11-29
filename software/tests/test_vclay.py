@@ -1,5 +1,5 @@
-"""Virtual clays through recorded gun motion (tbot vclay) and recorded presses through today's software
-(tbot rescore), on the presses of the first range day."""
+"""Virtual clays through recorded gun motion (trueshot vclay) and recorded presses through today's software
+(trueshot rescore), on the presses of the first range day."""
 
 from __future__ import annotations
 
@@ -9,12 +9,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tbot.config import LatencyBudget, load_config
-from tbot.fire.policy import FirePolicy
-from tbot.fire.solver import FireSolver
-from tbot.tools import rescore as rescore_tool
-from tbot.tools import score as score_tool
-from tbot.tools import vclay
+from trueshot.config import LatencyBudget, load_config
+from trueshot.fire.policy import FirePolicy
+from trueshot.fire.solver import FireSolver
+from trueshot.tools import rescore as rescore_tool
+from trueshot.tools import score as score_tool
+from trueshot.tools import vclay
 
 # The virtual-clay bench and its numbers were made with the LEGACY front end: pinned to it.
 RANGE = Path(__file__).resolve().parents[1] / "field_data" / "2026-11-17-range"
@@ -115,7 +115,7 @@ def test_causal_attitude_knows_nothing_after_its_limit(stage):
     # past the limit the gun is extrapolated at its last rate, not read from the future
     ahead = t + int(0.15e9)
     w = press.full.omega_g(t)
-    from tbot.imu.attitude import exp_so3
+    from trueshot.imu.attitude import exp_so3
     assert np.allclose(att.R_wg(ahead), press.R(t) @ exp_so3(w * 0.15), atol=1e-9)
     assert not np.allclose(att.R_wg(ahead), press.R(ahead), atol=1e-5)
 

@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "tbot"
+name = "trueshot"
 version = "0.1.0"
-description = "TBOT skeet assist: OV9281 clay detection, tracking, fire solver, calibration and latency tools"
+description = "TrueShot: a computer vision assisted fire control solution. OV9281 clay detection, tracking, fire solver, calibration and latency tools"
 requires-python = ">=3.11"
 # numpy and OpenCV come from apt on the Pi (python3-numpy, python3-opencv); use the [laptop] extra elsewhere.
 dependencies = []
@@ -17,10 +17,10 @@ pi = ["smbus2>=0.4"]          # picamera2 and lgpio: apt install python3-picamer
 test = ["pytest>=7"]
 
 [project.scripts]
-tbot = "tbot.cli:main"
+trueshot = "trueshot.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["tbot*"]
+include = ["trueshot*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

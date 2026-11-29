@@ -1,4 +1,4 @@
-# TBOT software — architecture contract
+# TrueShot software — architecture contract
 
 Runs on a Raspberry Pi 3 Model B v1.2 (BCM2837, 4x Cortex-A53 1.2 GHz, 1 GB); every module also runs on
 a laptop for prototyping (webcam, recorded sessions, synthetic scenes).
@@ -67,7 +67,7 @@ Compatibility rules (both environments are tested):
   pixel centres at integers.
 
 ## Clock
-`tbot.types.Clock` protocol: `now_ns() -> int`. `MonotonicClock` wraps `time.monotonic_ns`. `SimClock`
+`trueshot.types.Clock` protocol: `now_ns() -> int`. `MonotonicClock` wraps `time.monotonic_ns`. `SimClock`
 (simulated time, for synthetic/replay sources): `set(t_ns)` jumps simulated time and restarts a
 wall-clock stopwatch; `now_ns()` = last set value + real elapsed ns since that set (so real processing
 latency is reproduced on simulated timestamps); `advance(dt_ns)`. Every FrameSource exposes `.clock`;
@@ -76,7 +76,7 @@ the app and solver read "now" only from it.
 ## Package layout and module APIs (owner slice in brackets)
 All of these exist exactly as named; signatures are binding. Private helpers are free.
 
-### tbot/types.py, tbot/config.py, tbot/cli.py, tbot/camera/__init__.py, tbot/camera/base.py [contract — do not edit]
+### trueshot/types.py, trueshot/config.py, trueshot/cli.py, trueshot/camera/__init__.py, trueshot/camera/base.py [contract — do not edit]
 - `Frame`, `ImuSample`, `Detection`, `Track`, `FireDecision`, `Clock`, `MonotonicClock`, `SimClock`,
   `ImuSource` protocol (start/stop/read).
 - `SourceBase` (camera/base.py): optional base class for sources (context manager, `clock`, `dropped`, `imu()`).
@@ -88,7 +88,7 @@ All of these exist exactly as named; signatures are binding. Private helpers are
   (camera/__init__.py). Source specs: `picam`, `cv:<index>`, `video:<path>`, `replay:<session_dir>`,
   `synthetic` or `synthetic:<scenario>`.
 
-### tbot/optics.py [optics]
+### trueshot/optics.py [optics]
 ```
 class CameraModel:
     width: int; height: int; K: np.ndarray (3,3) float64; D: np.ndarray float64; model: str  # "fisheye" (D len 4, cv2.fisheye) | "pinhole" (D len 5, standard)
@@ -119,7 +119,7 @@ def dir_to_azel(d: np.ndarray) -> tuple[np.ndarray | float, np.ndarray | float]
 def azel_to_dir(az, el) -> np.ndarray
 ```
 
-### tbot/fire/ballistics.py [optics]
+### trueshot/fire/ballistics.py [optics]
 ```
 class ShotModel:
     def __init__(self, cfg: Config)                 # cfg.shot; integrates point-mass sphere drag (Mach-dependent Cd), precomputes tables to cfg.shot.max_range_m
@@ -129,7 +129,7 @@ class ShotModel:
     def pattern_radius(self, range_m) -> float | np.ndarray    # m, effective core radius (cfg.shot pattern model)
 ```
 
-### tbot/camera/base.py [contract]
+### trueshot/camera/base.py [contract]
 ```
 class FrameSource(Protocol):
     width: int; height: int; is_color: bool; nominal_fps: float; clock: Clock; name: str
@@ -142,9 +142,9 @@ class FrameSource(Protocol):
 Frames are upright (`camera.rotate_180` applied by the source when it is true and the source is the real
 camera; replay/synthetic data is stored upright).
 
-### tbot/camera/picam.py, cv_source.py, replay.py; tbot/app/record.py [io]
+### trueshot/camera/picam.py, cv_source.py, replay.py; trueshot/app/record.py [io]
 - `PicamSource(cfg, calib)`: Picamera2, sensor mode closest to camera.width x height (640x400 binned by
-  default), fps, tbot's auto-exposure (camera/autoexposure.py: `AutoExposure.update(image, applied_exposure_us,
+  default), fps, TrueShot's auto-exposure (camera/autoexposure.py: `AutoExposure.update(image, applied_exposure_us,
   applied_gain, t_s) -> (exposure_us, gain) | None`, run in the capture thread; `ae_status` -> AeStatus) or a
   fixed exposure/gain, full-range (sYCC) YUV420 main stream -> Y plane as mono uint8 0..255, cv2.rotate 180
   when cfg.camera.rotate_180. Capture thread keeps only the newest request (`dropped` counts the rest).
@@ -165,12 +165,12 @@ camera; replay/synthetic data is stored upright).
   counts drops). `RingRecorder(cfg, width, height, channels, fps)`: RAM ring of the last
   cfg.record.preroll_s seconds (capped by cfg.record.max_ram_mb); `push(frame)`, `push_imu(samples)`,
   `event(dict)`, `trigger(t_ns)` -> after postroll_s dumps preroll+postroll to a new session dir under
-  cfg.record.dir (named `YYYYmmdd-HHMMSS-<tag>`), on a background thread. `main(argv)` = `tbot record`:
+  cfg.record.dir (named `YYYYmmdd-HHMMSS-<tag>`), on a background thread. `main(argv)` = `trueshot record`:
   continuous recording from any source for N seconds (or until Ctrl-C), optional decimation.
 - `ReplaySource(path, realtime: bool = False)`: np.memmap frames, SimClock, `.imu()` returns an ImuSource
   replaying imu.csv in step with frame time; `.events` list.
 
-### tbot/sim/scenario.py, tbot/camera/synthetic.py [sim]
+### trueshot/sim/scenario.py, trueshot/camera/synthetic.py [sim]
 ```
 @dataclass class Scenario: name, duration_s, fps, clay_pos_w(t_s)->(3,) m (relative to the camera), clay_visible(t_s)->bool,
     R_wg(t_s)->(3,3), omega_g(t_s)->(3,) rad/s, launch_t_s, ... ground truth accessors
@@ -184,7 +184,7 @@ class SyntheticSource(FrameSource):
 ```
 Multi-clay scenarios (`skeet_doubles`, `trap_doubles`) carry `Scenario.clays`; the clay accessors take an
 optional clay index and default to the primary clay (first visible, else clay 0), so single-clay
-scenarios behave exactly as before. `tbot sim` judges each shot as it is fired against every whole clay
+scenarios behave exactly as before. `trueshot sim` judges each shot as it is fired against every whole clay
 and calls `break_clay` on a hit: from the shot's arrival the clay is drawn as cfg.sim.debris_fragments
 fading fragments (cfg.sim.debris_spread_mps, cfg.sim.debris_life_s) and the simulated shooter moves on
 to the next clay. A shot that breaks nothing near a fragment is a `debris_shot`.
@@ -196,7 +196,7 @@ Clay physics: launch speed/angle per scenario, gravity, quadratic drag; clay pos
 cfg.sim.gyro_noise) at cfg.imu.sample_rate_hz from the scenario's swing. Simulated timestamps start at
 1_000_000_000 ns. Deterministic for a given seed.
 
-### tbot/vision/motion.py, tbot/vision/tracker_motion.py [vision: the default front end since 2026-11-20]
+### trueshot/vision/motion.py, trueshot/vision/tracker_motion.py [vision: the default front end since 2026-11-20]
 `vision.engine = "motion"` (docs/VISION_MOTION.md). `"legacy"` selects the detector / scenery filter / tracker
 births described in the next two sections, unchanged.
 ```python
@@ -218,7 +218,7 @@ costs that frame (no detections / no tracks, counted in telemetry `vision.errors
 this engine: `dets` rows have an 11th field (mass), `static` is null, and `vision` holds
 `{engine, chains, seeds, tracks, born, reg_ok, reg_shift_px, noise_dn, errors}`.
 
-### tbot/vision/detector.py, tbot/tools/calib_detector.py [detector]
+### trueshot/vision/detector.py, trueshot/tools/calib_detector.py [detector]
 ```
 class ClayDetector:
     def __init__(self, cfg: Config, mask: np.ndarray | None = None)
@@ -233,11 +233,11 @@ Mono: background = box blur on a cfg.detector.bg_downscale-downscaled image, ups
 threshold max(k_sigma*sigma, min_contrast) per cfg.detector.polarity; mask; connected components;
 filter area/aspect; centroid contrast-weighted; score from SNR + shape. Colour frames
 (cfg.detector.mode auto/color): AND/OR the HSV orange mask (hsv_lo/hsv_hi) with the contrast mask per
-cfg.detector.color_combine. `tbot calib-detector`: interactive trackbar tuner over a source/session
+cfg.detector.color_combine. `trueshot calib-detector`: interactive trackbar tuner over a source/session
 (shows contrast/binary/detections, writes calib/detector.json with the tuned DetectorConfig fields), and
 `--auto-mask <session>`: static-pixel mask from a swinging-gun recording -> calib/mask.png.
 
-### tbot/vision/tracker.py, tbot/fire/solver.py [tracker]
+### trueshot/vision/tracker.py, trueshot/fire/solver.py [tracker]
 ```
 class ClayTracker:
     def __init__(self, cfg: Config, cam: CameraModel, mount: MountModel)
@@ -273,9 +273,9 @@ cfg.fire.adaptive) AND p_hit(now) >= p_hit(now + k*frame_period) for k = 1..hori
 moment). decision.extra["fire_at_ns"] is when the command is to go out (now, or later inside the frame period). `FireDecision.reason` always says why not when fire is False; when armed is False
 the reason contains "not armed" (consumers match with `in`, never equality).
 
-### tbot/imu/mpu6050.py, tbot/imu/attitude.py, tbot/tools/calib_imu.py [imu]
+### trueshot/imu/mpu6050.py, trueshot/imu/attitude.py, trueshot/tools/calib_imu.py [imu]
 ```
-# ImuSource protocol lives in tbot/types.py (import it from there)
+# ImuSource protocol lives in trueshot/types.py (import it from there)
 class Mpu6050(ImuSource): __init__(self, cfg: Config, calib: Calibration)   # FIFO mode, background reader thread
 class NullImu(ImuSource)
 def open_imu(cfg: Config, calib: Calibration, source: FrameSource) -> ImuSource
@@ -288,11 +288,11 @@ class AttitudeEstimator:
     ready: bool                                  # gravity initialised (or no IMU: True with identity)
 class FixedAttitude: R_wg -> I, omega_g -> 0, ready True
 ```
-Calibration tool `tbot calib-imu {bias,axes,sync}`: static gyro/accel bias (+ temperature), guided axis
+Calibration tool `trueshot calib-imu {bias,axes,sync}`: static gyro/accel bias (+ temperature), guided axis
 check against R_gun_imu (muzzle up / roll left / swing left prompts), camera-IMU time offset by
 cross-correlating gyro rate with image rotation rate (optical flow + CameraModel) -> calib/imu.json.
 
-### tbot/hw/gpio.py, arming.py, actuator.py, tbot/tools/latency_actuator.py [hw]
+### trueshot/hw/gpio.py, arming.py, actuator.py, trueshot/tools/latency_actuator.py [hw]
 ```
 class Gpio(Protocol):
     def setup_output(self, pin: int, level: int = 0) -> None; def write(self, pin: int, level: int) -> None
@@ -314,23 +314,23 @@ class Actuator(Protocol):
 def make_actuator(cfg: Config, gpio: Gpio, arming: ArmingSwitch) -> Actuator   # cfg.actuator.type: servo|pq12|sim|none
 ```
 Every actuator subscribes to arming.on_change and calls abort() on disarm; abort drives to rest within
-one control step. `tbot latency-actuator`: N fire/rest cycles (arming must be HELD by the operator; the
+one control step. `trueshot latency-actuator`: N fire/rest cycles (arming must be HELD by the operator; the
 tool never bypasses the interlock), break-sense input edge timestamps -> cmd->break and cmd->rest stats ->
 merged into calib/latency.json under actuator.<type>.
 `[actuator.sim]` selects `model = "fixed"` (default) or `"servo"`; `delay_ms` is the fixed command-to-break
 delay, or servo travel time after the next PWM frame boundary. `frame_hz` (default 50 Hz) sets the simulated
 servo frame frequency and its phase-dependent wait; it is not a hardware measurement.
 
-### tbot/tools/calib_intrinsics.py, calib_boresight.py, make_board.py [calib]
-- `tbot board`: chessboard PNG/PDF-ready image (cfg-free; --cols --rows --square-mm --dpi).
-- `tbot calib-intrinsics`: live capture (auto-accept diverse views) or `--from-dir`/`--session` images ->
+### trueshot/tools/calib_intrinsics.py, calib_boresight.py, make_board.py [calib]
+- `trueshot board`: chessboard PNG/PDF-ready image (cfg-free; --cols --rows --square-mm --dpi).
+- `trueshot calib-intrinsics`: live capture (auto-accept diverse views) or `--from-dir`/`--session` images ->
   cv2.fisheye.calibrate (fallback pinhole with --model pinhole) -> calib/intrinsics.json (+ per-view errors,
   coverage map, FOV report).
-- `tbot calib-boresight`: aim at a distant target with a bore laser / known POI; click (GUI) or
+- `trueshot calib-boresight`: aim at a distant target with a bore laser / known POI; click (GUI) or
   `--pixel u,v` + `--range-m` -> small rotation R_corr -> calib/boresight.json; `--poi-offset-cm dy,dz@range_m`
   from a patterning board (pattern centre relative to point of aim; +dy gun-left, +dz up) -> "poi_offset_rad".
 
-### tbot/app/run.py, stream.py, overlay.py, tbot/tools/sim_eval.py [app]
+### trueshot/app/run.py, stream.py, overlay.py, trueshot/tools/sim_eval.py [app]
 - `Pipeline(cfg, calib, source, gpio=None, actuator=None, arming=None, imu=None)`: `.step() -> dict | None`
   processes one frame: read -> imu drain -> attitude -> detect -> track -> solve -> actuator (only when
   cfg.fire.live) -> telemetry dict (timings per stage, fps, armed, decision, tracks). It forecasts solve duration
@@ -338,35 +338,35 @@ servo frame frequency and its phase-dependent wait; it is not a hardware measure
   until that time if solving finishes early, but may be later if solving overruns. Telemetry `t_ns` is that
   solver evaluation time, `decide_ahead_ms` is the forecast, and `cmd_t_ns` is the actual attempted actuator
   call timestamp or null when no call occurs (including dry runs). `.run()` adds the watchdog, clean shutdown,
-  recorder hooks and debug stream. `main(argv)` = `tbot run`.
+  recorder hooks and debug stream. `main(argv)` = `trueshot run`.
 - `DebugServer(cfg)`: ThreadingHTTPServer on cfg.stream.host:port: `/` page, `/stream.mjpg`,
   `/snapshot.jpg`, `/telemetry` (JSON); `publish(bgr, telemetry)`, rate-limited to cfg.stream.fps.
 - `overlay.draw(image, *, detections, tracks, decision, mask, bore_px, telemetry, project_w=None) -> BGR image`
   (`project_w(dir_w) -> (u, v) | None` projects a world direction into the current frame; more keyword-only
   params may be added with defaults).
-- `tbot sim`: closed loop over synthetic scenarios x seeds with a SimActuator -> detection rate, track
+- `trueshot sim`: closed loop over synthetic scenarios x seeds with a SimActuator -> detection rate, track
   latency, fire count, predicted-miss stats and truth-matched hit rate scored at actual command time -> table + JSON.
 
-### tbot/tools/latency_camera.py, latency_report.py, bench.py [latency]
-- `tbot latency-camera`: LED on cfg.gpio.latency_led_pin in view of the camera, random toggles, first lit
+### trueshot/tools/latency_camera.py, latency_report.py, bench.py [latency]
+- `trueshot latency-camera`: LED on cfg.gpio.latency_led_pin in view of the camera, random toggles, first lit
   frame per toggle -> exposure->userspace latency stats and camera timestamp offset (partial-exposure
   brightness interpolation, global shutter) -> calib/latency.json "camera".
-- `tbot latency-report`: print the full LatencyBudget (config defaults vs measured), per actuator.
-- `tbot bench`: per-stage timing of detector/tracker/solver/overlay on synthetic frames at the configured
+- `trueshot latency-report`: print the full LatencyBudget (config defaults vs measured), per actuator.
+- `trueshot bench`: per-stage timing of detector/tracker/solver/overlay on synthetic frames at the configured
   resolution (+ optional live source), percentiles, verdict vs frame period; saves calib/bench.json.
   `--profile [N]` profiles a separate run, `--profile-out` saves pstats, `--no-overlay` excludes overlay and
   JPEG, and `--compare FILE` compares a previous result.
  
-### tbot/tools/doctor.py, sensitivity.py, tune.py, explain.py [analysis]
-- `tbot doctor`: offline config, calibration and layout checks with PASS/WARN/FAIL.
-- `tbot sensitivity`: MG996R latency, range and PWM error budget, isolated tolerances and measurement ranking.
-- `tbot tune`: synthetic parameter grid or sample, safety scenarios and Pareto comparison; `--write-best` writes
+### trueshot/tools/doctor.py, sensitivity.py, tune.py, explain.py [analysis]
+- `trueshot doctor`: offline config, calibration and layout checks with PASS/WARN/FAIL.
+- `trueshot sensitivity`: MG996R latency, range and PWM error budget, isolated tolerances and measurement ranking.
+- `trueshot tune`: synthetic parameter grid or sample, safety scenarios and Pareto comparison; `--write-best` writes
   overrides, not evidence of real-world safety.
-- `tbot explain`: per-frame decision funnel, reasons, sigma contributions and biggest blocker; synthetic funnels
+- `trueshot explain`: per-frame decision funnel, reasons, sigma contributions and biggest blocker; synthetic funnels
   use truth matching. See [PREFLIGHT.md](PREFLIGHT.md) for the workflow and limitations.
-- Shared helper `tbot/stats.py: summarize(values) -> {"mean","std","p50","p95","min","max","n"}` [contract].
+- Shared helper `trueshot/stats.py: summarize(values) -> {"mean","std","p50","p95","min","max","n"}` [contract].
 
-### tbot/hitl/*, tbot/tools/hitl.py [hitl]
+### trueshot/hitl/*, trueshot/tools/hitl.py [hitl]
 
 The monitor-and-camera bench runs the real `Pipeline`; see [HITL.md](HITL.md) for procedure and interpretation.
 The actuator remains behind the ordinary arming interlock. Times are rig monotonic ns except wire `rig_ms`.

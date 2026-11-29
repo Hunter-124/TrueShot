@@ -16,11 +16,11 @@ import cv2
 import numpy as np
 import pytest
 
-from tbot.config import load_config, save_json
-from tbot.optics import CameraModel, MountModel
-from tbot.tools import calib_boresight as cb
-from tbot.tools import calib_intrinsics as ci
-from tbot.tools import make_board as mb
+from trueshot.config import load_config, save_json
+from trueshot.optics import CameraModel, MountModel
+from trueshot.tools import calib_boresight as cb
+from trueshot.tools import calib_intrinsics as ci
+from trueshot.tools import make_board as mb
 
 IMG_W, IMG_H = 640, 400
 TRUE_K = np.array([[466.67, 0.0, 319.5], [0.0, 466.67, 199.5], [0.0, 0.0, 1.0]], dtype=np.float64)
@@ -588,7 +588,7 @@ def test_boresight_range_changes_the_parallax_correction(tmp_path):
 # ------------------------------------------------------------------------------- boresight from the barrel
 def _barrel_still(cfg, rpy_deg, w=1280, h=800):
     """Synthetic still: a dark barrel (the model's own silhouette for this mount error) on a lit wall."""
-    from tbot.optics import barrel_mask
+    from trueshot.optics import barrel_mask
     cam = CameraModel.nominal(cfg, w, h)
     mount = MountModel.from_config(cfg, {"rpy_deg": list(rpy_deg), "poi_offset_rad": [0.0, 0.0]})
     m0 = cfg.mount.barrel_mask_margin_px

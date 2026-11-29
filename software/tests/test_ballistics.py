@@ -1,4 +1,4 @@
-"""Behaviour of tbot.fire.ballistics.ShotModel (#8 lead at 366 m/s unless stated)."""
+"""Behaviour of trueshot.fire.ballistics.ShotModel (#8 lead at 366 m/s unless stated)."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ import math
 import numpy as np
 import pytest
 
-from tbot.config import load_config
-from tbot.fire.ballistics import G_MPS2, ShotModel, sphere_cd
+from trueshot.config import load_config
+from trueshot.fire.ballistics import G_MPS2, ShotModel, sphere_cd
 
 YARD20_M = 18.288
 YARD40_M = 36.576

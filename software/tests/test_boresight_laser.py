@@ -1,4 +1,4 @@
-"""`tbot calib-boresight --laser`: automatic bore-laser dot finding, wobble removal, --check."""
+"""`trueshot calib-boresight --laser`: automatic bore-laser dot finding, wobble removal, --check."""
 
 from __future__ import annotations
 
@@ -10,11 +10,11 @@ import cv2
 import numpy as np
 import pytest
 
-from tbot.config import load_config
-from tbot.optics import CameraModel, MountModel
-from tbot.tools import calib_boresight as cb
-from tbot.tools import laser_dot
-from tbot.types import Frame
+from trueshot.config import load_config
+from trueshot.optics import CameraModel, MountModel
+from trueshot.tools import calib_boresight as cb
+from trueshot.tools import laser_dot
+from trueshot.types import Frame
 
 W, H = 640, 400
 
@@ -192,9 +192,9 @@ def test_laser_turns_with_background_removes_wobble_and_the_lamp(tmp_path, monke
         return ""
 
     monkeypatch.setattr(builtins, "input", fake_input)
-    import tbot.camera
+    import trueshot.camera
 
-    monkeypatch.setattr(tbot.camera, "open_source", lambda spec, cfg, calib: src)
+    monkeypatch.setattr(trueshot.camera, "open_source", lambda spec, cfg, calib: src)
     rc = cb.main(["--calib-dir", str(tmp_path), "--laser", "--laser-turns", "4", "--laser-bg",
                   "--laser-frames", "5", "--range-m", "20"])
     assert rc == 0, capsys.readouterr()
@@ -206,7 +206,7 @@ def test_laser_turns_with_background_removes_wobble_and_the_lamp(tmp_path, monke
     assert doc["laser"]["background"] is True
     # without the background frame the lamp is brighter than the dot and the tool must refuse, not guess
     src2 = _TurnSource(dots)
-    monkeypatch.setattr(tbot.camera, "open_source", lambda spec, cfg, calib: src2)
+    monkeypatch.setattr(trueshot.camera, "open_source", lambda spec, cfg, calib: src2)
     out2 = tmp_path / "other"
     out2.mkdir()
     assert cb.main(["--calib-dir", str(out2), "--laser", "--laser-frames", "3", "--range-m", "20"]) == 1

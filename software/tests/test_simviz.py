@@ -1,4 +1,4 @@
-"""tbot simviz: the graphics watch a sim run without changing it, and draw it (short runs, capped frames)."""
+"""trueshot simviz: the graphics watch a sim run without changing it, and draw it (short runs, capped frames)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import cv2
 import numpy as np
 import pytest
 
-from tbot.config import load_calibration, load_config
-from tbot.tools import sim_eval, simviz
+from trueshot.config import load_calibration, load_config
+from trueshot.tools import sim_eval, simviz
 
 SCENARIO, SEED, FRAMES = "trap_straightaway", 1, 50  # fires and breaks its clay within the first ~50 frames
 

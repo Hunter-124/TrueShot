@@ -1,11 +1,11 @@
-"""The native measurement kernel (tbot/vision/_measure.c) gives the detections of the Python loop it replaces.
+"""The native measurement kernel (trueshot/vision/_measure.c) gives the detections of the Python loop it replaces.
 
 The Python loop in ClayDetector._measure is the reference. The kernel repeats it statement by statement, so
 the same candidates are accepted and rejected and the integer results (area, bounding box, peak contrast)
 are equal; the moments differ by rounding only (expf against NumPy's float32 exp, summation order).
 
 Everything here is skipped when the shared library is not built (scripts/build_native.sh; no compiler, or
-TBOT_NATIVE=0), which is the state the rest of the suite must also pass in.
+TRUESHOT_NATIVE=0), which is the state the rest of the suite must also pass in.
 """
 
 from __future__ import annotations
@@ -17,12 +17,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tbot.camera.synthetic import SyntheticSource
-from tbot.config import Calibration, load_config
-from tbot.sim.scenario import SCENARIOS
-from tbot.types import Frame
-from tbot.vision import _native
-from tbot.vision.detector import ClayDetector
+from trueshot.camera.synthetic import SyntheticSource
+from trueshot.config import Calibration, load_config
+from trueshot.sim.scenario import SCENARIOS
+from trueshot.types import Frame
+from trueshot.vision import _native
+from trueshot.vision.detector import ClayDetector
 from test_detector import add_disc, add_ellipse, frame, sky
 
 pytestmark = pytest.mark.skipif(_native.kernel() is None, reason=f"native kernel: {_native.status}")
@@ -230,9 +230,9 @@ def test_python_path_can_be_forced(monkeypatch):
     lib = _native.kernel()
 
     class Spy:
-        def tbot_measure(self, *a):
+        def trueshot_measure(self, *a):
             calls.append(1)
-            return lib.tbot_measure(*a)
+            return lib.trueshot_measure(*a)
 
     monkeypatch.setattr(_native, "kernel", lambda: Spy())
     nat, ref = _pair()
@@ -242,7 +242,7 @@ def test_python_path_can_be_forced(monkeypatch):
     monkeypatch.undo()
     monkeypatch.setenv(_native.ENV, "0")
     try:
-        assert _native.reload() is None and "off" in _native.status   # TBOT_NATIVE=0
+        assert _native.reload() is None and "off" in _native.status   # TRUESHOT_NATIVE=0
     finally:
         monkeypatch.undo()
         assert _native.reload() is not None
@@ -257,4 +257,4 @@ def test_kernel_refuses_what_it_has_no_buffers_for():
     p.h, p.w, p.moat_half = 4, 4, 41
     out = np.zeros((1, _native.OUT_COLS))
     lids = np.ones(1, np.int32)
-    assert lib.tbot_measure(ctypes.byref(p), lids.ctypes.data, 1, out.ctypes.data) == -1
+    assert lib.trueshot_measure(ctypes.byref(p), lids.ctypes.data, 1, out.ctypes.data) == -1

@@ -17,14 +17,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tbot.calrig import protocol as P
-from tbot.calrig.clocksync import ClockSync
-from tbot.calrig.device import CommandError, CommandTimeout, DeviceError, RigDevice, RigFault, SerialTransport
-from tbot.calrig.procedures import PROCEDURES, Procedure, Rate, Sine, Turns, make_procedure
-from tbot.calrig.sim import make_sim, parse_sim_opts
-from tbot.calrig.session import RigSession, SetupError, confirm_unloaded
-from tbot.config import load_config
-from tbot.tools import calrig as tool
+from trueshot.calrig import protocol as P
+from trueshot.calrig.clocksync import ClockSync
+from trueshot.calrig.device import CommandError, CommandTimeout, DeviceError, RigDevice, RigFault, SerialTransport
+from trueshot.calrig.procedures import PROCEDURES, Procedure, Rate, Sine, Turns, make_procedure
+from trueshot.calrig.sim import make_sim, parse_sim_opts
+from trueshot.calrig.session import RigSession, SetupError, confirm_unloaded
+from trueshot.config import load_config
+from trueshot.tools import calrig as tool
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -692,9 +692,9 @@ def test_sim_opts_parse():
 
 
 def test_cli_registered_and_config_section():
-    from tbot import cli
+    from trueshot import cli
 
-    assert cli.COMMANDS["calrig"][0] == "tbot.tools.calrig"
+    assert cli.COMMANDS["calrig"][0] == "trueshot.tools.calrig"
     c = load_config().calrig
     assert (c.microsteps, c.steps_rev, c.ratio) == (16, 200, 1.0)
     assert (c.vmax_dps, c.amax_dps2, c.vmax_cap_dps, c.amax_cap_dps2) == (45.0, 20.0, 90.0, 60.0)
@@ -703,7 +703,7 @@ def test_cli_registered_and_config_section():
 
 
 def test_analyze_command_delegates(tmp_path):
-    pytest.importorskip("tbot.calrig.analysis")
+    pytest.importorskip("trueshot.calrig.analysis")
     assert tool.main(["run", "turns", "--sim", "--out", str(tmp_path), "-p", "repeats=1"]) == 0
     (d,) = [p for p in tmp_path.iterdir() if p.is_dir()]
     calib = tmp_path / "calib"
@@ -845,7 +845,7 @@ def test_home_check_homes_in_the_same_direction_and_logs_commands_verbatim(tmp_p
 def test_imu_calibration_gyro_scale_is_optional_and_backward_compatible():
     from types import SimpleNamespace
 
-    from tbot.imu.mpu6050 import ImuCalibration
+    from trueshot.imu.mpu6050 import ImuCalibration
 
     cfg = load_config()
     gyro = np.array([[0.1, -0.2, 0.3], [1.0, 2.0, 3.0]])

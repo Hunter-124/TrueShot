@@ -10,12 +10,12 @@ import cv2
 import numpy as np
 import pytest
 
-from tbot.app.record import RingRecorder, SessionWriter
-from tbot.camera.cv_source import CvSource
-from tbot.camera.picam import exposure_mid_ns, extract_y_plane, select_sensor_mode
-from tbot.camera.replay import ReplaySource
-from tbot.config import load_config
-from tbot.types import Frame, ImuSample
+from trueshot.app.record import RingRecorder, SessionWriter
+from trueshot.camera.cv_source import CvSource
+from trueshot.camera.picam import exposure_mid_ns, extract_y_plane, select_sensor_mode
+from trueshot.camera.replay import ReplaySource
+from trueshot.config import load_config
+from trueshot.types import Frame, ImuSample
 
 PERIOD_NS = 10_000_000  # 100 fps
 T0_NS = 1_000_000_000

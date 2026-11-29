@@ -72,7 +72,7 @@ At the range, shoot paper at a measured 25 yd with this load (CALIBRATION.md §5
 
 - **Count:** the pellets inside 30" and inside 20" circles around the densest point. Fewer than ~50 % inside 30"
   means a more open pattern than modelled; raise `pattern_radius_ref_m` and expect fewer hits per pellet.
-- **Centre offset:** the pattern centre against the point of aim goes in with `tbot calib-boresight --poi-offset-cm`.
+- **Centre offset:** the pattern centre against the point of aim goes in with `trueshot calib-boresight --poi-offset-cm`.
 - **Repeat:** use several sheets; a single pattern is noisy.
 
 Sources: [Wildfowl — shotgun tips & choke chart](https://www.wildfowlmag.com/editorial/tips_strategies_shotgun_062304/281145),

@@ -18,7 +18,7 @@ Session times are the Pi's clock (no RTC, about 3 h behind).
 | `105523` | yes | no | 13.2 m | 0.43 | miss, 0.84 deg | |
 | `105639` | yes | no | 25.0 m | 0.58 | hit, 0.13 deg | |
 
-"Score as planned" is `tbot score`: where the charge would have gone had the shot left when the solver planned
+"Score as planned" is `trueshot score`: where the charge would have gone had the shot left when the solver planned
 it, against where the clay really was in the later frames. It is **not** what happened for the two real
 shots, which left about 60 ms later than planned (below), and the other five never left at all.
 
@@ -28,7 +28,7 @@ shots, which left about 60 ms later than planned (below), and the other five nev
    160.2 and 162.0 ms (`latency_recoil.txt`). The gun assumed 95 ms command-to-break (+6 ms lock time = 101).
    The bench microphone measurement of 2026-11-15 said 161.3 +/- 1.0 ms and was set aside as "includes
    uncalibrated USB mic latency" in favour of a 10 fps video estimate; the microphone was right.
-   `tbot latency-recoil` wants 5 shots before it writes; with two shots agreeing with ten bench shots to
+   `trueshot latency-recoil` wants 5 shots before it writes; with two shots agreeing with ten bench shots to
    within 1 ms the value to use is `cmd_to_break` = 155 ms. Not changed yet: the servo mount is being
    rebuilt, which can move it. A 20 m/s crossing clay moves 1.2 m in 60 ms, so both clays broke despite
    this, not because of it; work out why (going-away presentation? swing carried the lead?) before trusting it.
@@ -54,12 +54,12 @@ shots, which left about 60 ms later than planned (below), and the other five nev
   Added on the laptop afterwards: `clip.mp4` (annotated, 2x, git LFS) and `shot_1.png` (the arrival frame
   with the planned pattern drawn).
 - `gun/`: the Pi's `calib/` and `config/local.toml` as they were on the day.
-- `score.txt`, `score_every.txt`, `latency_recoil.txt`: output of `tbot score --image`, `tbot score --every`
-  and `tbot latency-recoil` on these presses.
+- `score.txt`, `score_every.txt`, `latency_recoil.txt`: output of `trueshot score --image`, `trueshot score --every`
+  and `trueshot latency-recoil` on these presses.
 
 Replay a press through the live loop:
 
-    tbot run --source replay:field_data/2026-11-17-range/presses/20261117-104806-press --record off \
+    trueshot run --source replay:field_data/2026-11-17-range/presses/20261117-104806-press --record off \
         --set gpio.backend=sim --sim-armed --set actuator.type=sim
 
 ## What was done with it (the same evening)
@@ -69,10 +69,10 @@ delay is 155 ms in the defaults (and the gun's own latency file now reads that w
 and its uncertainty are refitted to these presses, every command no longer goes out 7-11 ms late, P(hit) is
 calibrated and the bar follows the engagement. These presses are also the stage for two test benches:
 
-    tbot rescore field_data/2026-11-17-range/presses/*            # these frames through today's software
-    tbot vclay field_data/2026-11-17-range/presses/* --policies   # virtual clays through these swings
+    trueshot rescore field_data/2026-11-17-range/presses/*            # these frames through today's software
+    trueshot vclay field_data/2026-11-17-range/presses/* --policies   # virtual clays through these swings
 
-`score.txt` and `score_every.txt` are the software of the day at the delay it believed (95 + 6 ms); `tbot rescore`
+`score.txt` and `score_every.txt` are the software of the day at the delay it believed (95 + 6 ms); `trueshot rescore`
 is today's software at the real one: 6 shots on these nine presses, 3 planned hits.
 
 The journal of the service from the range was not kept (the Pi's journal did not survive the power cycle).
