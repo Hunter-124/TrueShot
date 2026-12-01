@@ -539,6 +539,8 @@ class Pipeline:
             self.no_recoil += 1
             log.warning("shot %d: NO RECOIL within %.0f ms of the command - the gun did not fire (lever slipped, "
                         "safety on, empty chamber or a dud)", rec.shot, self.recoil.window_ns / 1e6)
+            if self.status_led is not None:
+                self.status_led.did_not_fire()  # three quick blinks: the shooter knows at the stand, not at home
         ev = rec.as_event()
         ev["expected_ms"] = expected
         ev["trigger_state"] = state
@@ -1055,6 +1057,7 @@ class Pipeline:
             "cam_restarts": int(getattr(self.source, "restarts", 0) or 0),
             "armed": armed,
             "shots": int(self.shots),
+            "no_recoil": int(self.no_recoil),
             "fired": bool(fired),
             "live": bool(cfg.fire.live),
             "imu_ready": bool(self.attitude.ready),

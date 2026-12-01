@@ -301,7 +301,11 @@ function renderChrome() {
   // ten presses, zero detections, and nothing on screen said so).
   const ae = p && p.active && st.pipeline_telemetry ? st.pipeline_telemetry.ae : null;
   const cb = $("#cam-banner");
-  const camMsg = ae && ae.state === "too_dark"
+  // Fire commands the IMU felt no recoil from (range 2026-11-29: 21 of 21, and nothing on screen said so).
+  const nr = p && p.active && st.pipeline_telemetry ? (st.pipeline_telemetry.no_recoil || 0) : 0;
+  const shots = p && p.active && st.pipeline_telemetry ? (st.pipeline_telemetry.shots || 0) : 0;
+  const nofireMsg = nr ? `THE GUN DID NOT FIRE on ${nr} of ${shots} command(s) — no recoil. Safety on, empty chamber, a dud, or the lever is not breaking the trigger (trueshot find-break on an EMPTY gun).` : "";
+  const camMsg = nofireMsg ? nofireMsg : ae && ae.state === "too_dark"
     ? "CAMERA CAN'T SEE — too dark at its longest exposure. In daylight: is the lens cap on, or the lens covered or fogged?"
     : ae && ae.state === "too_bright" ? "CAMERA OVER-EXPOSED at its shortest exposure — the picture is clipped" : "";
   if (cb.dataset.msg !== camMsg) {

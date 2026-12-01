@@ -333,7 +333,8 @@ class Console:
         if tele:
             d = tele.get("decision") or {}
             brief = {k: tele.get(k) for k in ("fps", "armed", "shots", "live", "imu_ready", "exposure_us", "gain",
-                                               "n_detections", "age_ms", "lost", "cam_restarts", "frames", "ae")}
+                                               "n_detections", "age_ms", "lost", "cam_restarts", "frames", "ae",
+                                               "no_recoil")}
             brief["tracks"] = len(tele.get("tracks") or [])
             brief["decision"] = {"reason": d.get("reason"), "p_hit": d.get("p_hit"), "fire": d.get("fire")}
             brief["cpu_ms"] = (tele.get("stage_ms") or {}).get("total")

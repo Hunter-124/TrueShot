@@ -684,6 +684,25 @@ def test_status_led_patterns_and_stale_reports():
     assert gpio.levels[27] == 0
 
 
+def test_status_led_shows_a_shot_that_did_not_go_off():
+    """Range 2026-11-29: 21 fire commands, no recoil on any, and nothing at the gun said so."""
+    from trueshot.hw import status_led as sl
+    from trueshot.hw.gpio import SimGpio
+    # three quick blinks a second, unlike every other pattern
+    assert [sl.level_for(sl.NOFIRE, t) for t in (0.0, 0.1, 0.17, 0.3, 0.33, 0.5, 0.9, 1.0)] == [1, 0, 1, 0, 1, 0, 0, 1]
+    now = [50.0]
+    led = sl.StatusLed(SimGpio(), 27, clock=lambda: now[0])
+    led.set(sl.ARMED)
+    led.did_not_fire()
+    assert led.shown() == sl.NOFIRE
+    now[0] += sl.NOFIRE_S - 0.1
+    led.set(sl.READY)                    # the frame loop keeps reporting: the alert still wins
+    assert led.shown() == sl.NOFIRE
+    now[0] += 0.2
+    assert led.shown() == sl.READY
+    led.close()
+
+
 def test_status_led_thread_lights_and_goes_dark_on_close():
     import time as _time
 
