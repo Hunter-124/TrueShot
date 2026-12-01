@@ -13,4 +13,7 @@ __pycache__/
 *.bgcode
 
 # the deck's local working files (generator scripts, raw assets, a personal edition): not published
-/docs/presentation/interview/
+/presentation/interview/
+
+# rendered simulation videos (trueshot simviz); the stills are kept
+/media/software/sim_samples/*.mp4

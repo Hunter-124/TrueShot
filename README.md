@@ -8,17 +8,17 @@ Designed, built and calibrated by one person in 23 days (2026-10-25 to 2026-11-1
 First live range day: **two shots fired by the machine, two clays broken.** Second range day (2026-11-19):
 rebuilt trigger, two trips, a lot of power cuts. The afternoon was somewhat successful.
 
-![The phone's view of a hit beside the gun camera's own view, lined up on the bang](docs/media/range_2026-11-19/shot_phone_and_gun_view_hit.gif)
+![The phone's view of a hit beside the gun camera's own view, lined up on the bang](media/range/2026-11-19/shot_phone_and_gun_view_hit.gif)
 
 *2026-11-19, press 160243, a hit at 14 m. Left: phone video. Right: the gun camera with the tracker's overlay.
 The two are lined up on the bang, real time then 4x slow. The red FIRE frame is the command; the recoil shows on
 the IMU 70 ms later.*
 
-![The assembled gun: trigger servo at the guard, camera and compute module clamped under the barrel](docs/media/hero_assembled.jpg)
+![The assembled gun: trigger servo at the guard, camera and compute module clamped under the barrel](media/photos/hero_assembled.jpg)
 
 | | |
 |---|---|
-| ![Front module: camera, Raspberry Pi, battery, clamped to the barrel](docs/media/front_module.jpg) | ![At the range, 2026-11-17](docs/media/range_day.jpg) |
+| ![Front module: camera, Raspberry Pi, battery, clamped to the barrel](media/photos/front_module.jpg) | ![At the range, 2026-11-17](media/photos/range_day.jpg) |
 | Front module: global-shutter camera, Raspberry Pi 3B, 3S battery, two hose clamps | First live range day, 2026-11-17 |
 
 > For clay targets on a range, under range rules, with a person holding the arming button for every shot.
@@ -69,7 +69,7 @@ First live day, 2026-11-17 ([full data and analysis](software/field_data/2026-11
 | Engagement range | 13 to 30 m |
 | Trigger delay, command to ignition | 160.2 and 162.0 ms, measured from recoil on the IMU |
 
-![The gun camera's frame at shot arrival: green circle is the pattern, yellow cross is the clay](docs/media/shot_scored.png)
+![The gun camera's frame at shot arrival: green circle is the pattern, yellow cross is the clay](media/figures/shot_scored.png)
 
 *The gun camera's own view at the moment the shot arrived, drawn by `trueshot score`. Circle: where the pattern
 went. Cross: where the clay was. This shot at 27.8 m missed centre by 0.62° against a 0.75° pattern, and broke
@@ -126,7 +126,7 @@ boots got slower.
 | Trigger delay, command to ignition | 62, 66 and 70 ms (44.5 ms assumed; recalibrated to 60.4 ms since) |
 | Frame rate in front of trees | 30 to 33 fps |
 
-![The gun camera tracking clays in front of the tree line and firing](docs/media/range_2026-11-19/gun_view_track_and_fire.gif)
+![The gun camera tracking clays in front of the tree line and firing](media/range/2026-11-19/gun_view_track_and_fire.gif)
 
 *Press 160243, from the gun's camera. Yellow rings are tracks. The magenta X is where the clay will be when the
 shot arrives, and the cyan circle is where the bore will point. The frame turns red at the fire command.*
@@ -139,11 +139,11 @@ bang in the phone audio and the shot spacing inside each Pi boot, not the Pi clo
 
 ### Mechanical
 
-![CAD render of the full assembly, rev AH, from gun-right and below](docs/media/cad_full.jpg)
+![CAD render of the full assembly, rev AH, from gun-right and below](media/renders/cad_full.jpg)
 
 | | |
 |---|---|
-| ![Front module, gun-left cover removed](docs/media/cad_open_L.jpg) | ![Front module, gun-right cover removed](docs/media/cad_open_R.jpg) |
+| ![Front module, gun-left cover removed](media/renders/cad_open_L.jpg) | ![Front module, gun-right cover removed](media/renders/cad_open_R.jpg) |
 | Gun-left: Raspberry Pi 3B, camera ribbon, camera in the nose | Gun-right: 3S pack, buck converter bay, power harness |
 
 All parts are PLA, printed on an Ender 3. Nothing on the gun is modified: the front module hangs from two
@@ -152,7 +152,7 @@ worm-drive hose clamps seated in grooves, and the trigger set clamps to the guar
 - **Front module** (8 parts, 231 g): camera in the nose, Pi on one side, 3S 2600 mAh battery and two buck
   converters on the other, IMU in the clamp. M3 into brass heat-set inserts throughout.
 - **Trigger set** (4 parts, rev AH): MG996R servo mounted beside the guard with its output inside the guard; a printed cam presses the trigger's lower hook; a plug-and-saddle mount around the bow and a right-side plate that houses the arming button.
-![Trigger set rev AH: the MG996R in its printed mount beside the guard](docs/media/cad_trigger.jpg)
+![Trigger set rev AH: the MG996R in its printed mount beside the guard](media/renders/cad_trigger.jpg)
 
 *Trigger set, rev AH (2026-11-18), from below on the servo side. The servo sits beside the guard and its output
 shaft reaches inside it, where the printed cam presses the trigger's lower hook.*
@@ -177,7 +177,7 @@ from phone video ([cad/refs/scan/](cad/refs/scan/)):
 5. Absolute scale from the boards (0.64 mm RMS), then registration into the gun frame used by the CAD and the
    software.
 
-![Scanned mesh (white) registered onto the CAD gun body (red)](docs/media/scan_vs_cad.png)
+![Scanned mesh (white) registered onto the CAD gun body (red)](media/renders/scan_vs_cad.png)
 
 *Scan in white over the CAD gun body in red, side and plan views, millimetres. The clamps were modelled against
 this surface.*
@@ -244,11 +244,11 @@ makes the actuator safe. All bench work is done with the gun unloaded.
 
 | | | |
 |---|---|---|
-| ![](docs/media/01_measuring.jpg) | ![](docs/media/03_first_print.jpg) | ![](docs/media/04_trigger_prototype.jpg) |
+| ![](media/photos/01_measuring.jpg) | ![](media/photos/03_first_print.jpg) | ![](media/photos/04_trigger_prototype.jpg) |
 | Oct 25: measuring the gun | Oct 28: first printed trigger bracket | Nov 1: servo and arming button prototype |
-| ![](docs/media/05_test_fit.jpg) | ![](docs/media/06_bench_bringup.jpg) | ![](docs/media/07_trigger_clamp.jpg) |
+| ![](media/photos/05_test_fit.jpg) | ![](media/photos/06_bench_bringup.jpg) | ![](media/photos/07_trigger_clamp.jpg) |
 | Nov 1: front module test fit | Nov 1: camera and Pi bring-up | Nov 8: guard clamp, second generation |
-| ![](docs/media/08_wiring.jpg) | ![](docs/media/10_boresight.jpg) | ![](docs/media/11_backyard_test.jpg) |
+| ![](media/photos/08_wiring.jpg) | ![](media/photos/10_boresight.jpg) | ![](media/photos/11_backyard_test.jpg) |
 | Nov 14: wiring the front module | Nov 16: focal length and boresight in a hallway | Nov 17: first outdoor tracking test |
 
 | Date | Milestone |
@@ -263,7 +263,7 @@ makes the actuator safe. All bench work is done with the gun unloaded.
 | Nov 18 | Trigger set rev AH: servo output inside the guard, finger cam on the trigger's lower hook |
 | Nov 19 | Second range day: morning trip, fixes at home, afternoon trip with phone video synced to the gun |
 
-![A hawk tracked by hand for 8 seconds, as the gun camera saw it](docs/media/hawk_sequence.jpg)
+![A hawk tracked by hand for 8 seconds, as the gun camera saw it](media/range/2026-11-17/hawk_sequence.jpg)
 
 *The first moving target: a hawk over the yard, followed by hand for 8 seconds on the morning of the range day.*
 
@@ -277,7 +277,8 @@ makes the actuator safe. All bench work is done with the gun unloaded.
 | `cad/export/` | STEP and STL of every part and the assembly |
 | `cad/print/` | Slicer settings and G-code for an Ender 3 |
 | `software/` | The `trueshot` Python package, tests, calibration data, field data, Pi provisioning |
-| `docs/media/` | Photos, CAD renders and range GIFs used in this file |
+| `media/` | Every photo, render, GIF and video: `photos/` (build and range), `renders/` (CAD), `range/<date>/` (gun-camera stills and GIFs), `video/` (clips), `figures/`, `software/` (overlay and simulation samples) |
+| `presentation/` | The project deck (`TrueShot_presentation.pptx`, clips embedded) |
 
 Units are millimetres. Gun frame: +X toward the muzzle, +Y gun-left, +Z up, origin at the trigger face.
 

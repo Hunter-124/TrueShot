@@ -13,7 +13,6 @@ pi-pulls/
 /trueshot/vision/_measure*.lib
 /trueshot/vision/_measure*.exp
 /runs/
-/docs/sim_samples/*.mp4
 # TrueShot Console: config backups, calibration-tool runs, the dev stand-in log
 config/backups/
 /calib_runs/

@@ -134,7 +134,7 @@ the test, and every one of them is recorded ([PRESS_CLIPS.md](PRESS_CLIPS.md)).
 ## Added 2026-11-17, outdoors (first daylight session, backyard: trees, sky, birds, a jet)
 
 Everything here was found on presses recorded that morning and is checked against them. Photos:
-[field/2026-11-17](field/2026-11-17/README.md).
+[media/range/2026-11-17](../../media/range/2026-11-17/README.md).
 
 **Attitude filter was dragged by the gun's own motion (fixed).** `attitude.accel_gain` was 0.02 per sample: the
 tilt re-levelled itself from the accelerometer with a 0.1 s time constant, and a swung gun's acceleration (the
@@ -668,12 +668,12 @@ three threads behind one interpreter lock) and lost ~15 frames every 20 s. Now:
   exposure warnings), decision band with a P(hit) meter and the firing bar, corner brackets for detections,
   grey x for scenery, rings for tracks (dashed while tentative), the lead point joined to the predicted bore
   with the pattern circle, an edge arrow when the lead point is off screen, a FIRE flash. Draws a busy frame
-  in 7-8.5 ms on the Pi (was 31-39 ms); old recordings still draw. Samples: `docs/overlay_samples/`
+  in 7-8.5 ms on the Pi (was 31-39 ms); old recordings still draw. Samples: `media/software/overlay_samples/` (repo root)
   (`after_pi_opencv4_*.png` are drawn on the Pi itself).
 - **Simulator graphics:** `trueshot simviz` (or `trueshot sim --render DIR`): per run an MP4 (camera view with the
   overlay, plan and elevation views of the true and tracked paths, intercept close-up to scale, the shot in
   flight, breaks and fragments, a timeline) and a summary PNG, plus a contact sheet. Watching a run changes
-  nothing in it (`trueshot sim` prints the same report; a test checks it). Samples: `docs/sim_samples/` (the
+  nothing in it (`trueshot sim` prints the same report; a test checks it). Samples: `media/software/sim_samples/` (repo root) (the
   MP4s are not in git).
 
 ### Still open

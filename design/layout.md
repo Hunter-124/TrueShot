@@ -1212,7 +1212,7 @@ The other front-module print files predate rev U and must be re-sliced before pr
 - `cad/print/creality_ender_3_0_4_mm_nozzle/`: front-module `.gcode`, `.3mf`
   and `.print.json` files; see the print table for their actual check status.
 - `design/BOM.md` and `design/assembly_sequence.md`: hardware, wiring cuts
-  and build/service order. `design/renders/` contains the rev R, rev S, rev T
+  and build/service order. `media/renders/` contains the rev R, rev S, rev T
   and rev U views (`rev_u_top.png`, `rev_u_front_left.png`,
   `rev_u_ffc_route.png`, `rev_u_carrier_R_bay.png`).
 route.png`, `rev_u_carrier_R_bay.png`).

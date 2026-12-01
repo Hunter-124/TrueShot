@@ -12,7 +12,7 @@ PowerPoint:
 
 Fonts are Segoe UI.
 
-Range-day clips kept here as files:
+The clips as files are in [`media/video/`](../media/video/):
 
 - `hit_IMG_0585.mp4`: the last phone clip of 2026-11-19, real time then 4x slow with a zoom on the clay. The clay
   breaks 0.12 s after the blast. No press was kept for this shot.
