@@ -553,11 +553,11 @@ def test_a_young_speck_of_scenery_is_not_a_proven_mover(scene_cfg):
 
 
 @pytest.mark.parametrize("el_deg", [-35.0, -65.0])
-def test_no_minimum_elevation_by_default(scene_cfg, el_deg):
-    """Elevated sporting-clays stands shoot downward once armed: default fire.min_elevation_deg (-90)
-    disables the minimum-elevation gate, while an explicit override (e.g. -5 deg) still blocks."""
+def test_no_elevation_gate(scene_cfg, el_deg):
+    """There is no minimum-elevation gate: a clay below the horizon (an elevated sporting-clays stand) is shot
+    like any other, and fire.min_elevation_deg no longer exists."""
     cfg, scene = scene_cfg
-    assert cfg.fire.min_elevation_deg <= -90.0
+    assert not hasattr(cfg.fire, "min_elevation_deg")
     delay = scene.latency.fire_delay_s("servo")
     el = math.radians(el_deg)
     r_m = 25.0
@@ -571,8 +571,4 @@ def test_no_minimum_elevation_by_default(scene_cfg, el_deg):
     assert _first_fire(decisions) is not None
     assert not any(d.reason == "below min elevation" for d in decisions)
 
-    cfg.fire.min_elevation_deg = -5.0
-    blocked = _run(cfg, scene, att, clay, 60)
-    assert _first_fire(blocked) is None
-    assert any(d.reason == "below min elevation" for d in blocked)
 

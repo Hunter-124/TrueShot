@@ -21,7 +21,7 @@ from trueshot.hw.gpio import SimGpio
 from trueshot.tools.sim_eval import DET_TOL_PX
 
 STAGES = ("visible", "detected", "associated", "confirmed", "range_in_window",
-          "elevation_ok", "p_hit_ok", "best_moment", "fire")
+          "p_hit_ok", "best_moment", "fire")
 
 
 def _finite(value):
@@ -168,11 +168,7 @@ def explain_run(cfg, calib, source_spec='synthetic:skeet_crossing', seed=1, fram
             # The solver only evaluates its best track, and also requires min_track_hits.
             confirmed = selected is not None and selected.confirmed and selected.hits >= cfg.fire.min_track_hits
             range_ok = confirmed and cfg.fire.min_range_m <= dec.range_m <= cfg.fire.max_range_m
-            elevation = dec.extra.get('clay_el_rad')
-            min_el = float(cfg.fire.min_elevation_deg)
-            el_pass = min_el <= -90.0 or (elevation is not None and elevation >= math.radians(min_el))
-            elevation_ok = range_ok and el_pass
-            p_ok = elevation_ok and dec.p_hit >= cfg.fire.min_hit_probability
+            p_ok = range_ok and dec.p_hit >= cfg.fire.min_hit_probability
             best = p_ok and not any(p > dec.p_hit for p in dec.extra.get('future_p_hit', []))
             visible = truth['visible'] if truth is not None else None
             detected = bool(matched) and (visible is not False)
@@ -180,7 +176,7 @@ def explain_run(cfg, calib, source_spec='synthetic:skeet_crossing', seed=1, fram
             row = {'frame': int(tele['seq']), 't_exposure_ns': t, 'armed': bool(tele['armed']),
                    'visible': visible, 'detected': detected, 'associated': assoc,
                    'confirmed': bool(assoc and confirmed), 'range_in_window': bool(assoc and range_ok),
-                   'elevation_ok': bool(assoc and elevation_ok), 'p_hit_ok': bool(assoc and p_ok),
+                   'p_hit_ok': bool(assoc and p_ok),
                    'best_moment': bool(assoc and best), 'fire': bool(assoc and best and tele['fired']),
                    'decision_fire': bool(dec.fire), 'fired': bool(tele['fired']),
                    'reason': dec.reason, 'track_id': dec.track_id,
@@ -203,7 +199,6 @@ def explain_run(cfg, calib, source_spec='synthetic:skeet_crossing', seed=1, fram
                         'range': rate * dtof_dr * float(track.range_sigma_m),
                         'miss': dec.miss_rad, 'pattern': dec.pattern_rad, 'sigma': dec.sigma_rad,
                         'range_ok': bool(cfg.fire.min_range_m <= dec.range_m <= cfg.fire.max_range_m),
-                        'elevation_ok': bool(el_pass),
                     })
             if truth is not None:
                 row.update({k: v for k, v in truth.items() if k != 'visible'})
@@ -285,7 +280,7 @@ def _physical_blocker(result):
         diameter = f'; median diameter upper bound {np.median(diameters):.1f} px' if diameters else ''
         return (f"clay detected on {sum(r['detected'] for r in window)}/{len(window)} in-window frames"
                 f'; most common observed miss factor: {factor}{diameter}')
-    eligible = [r for r in diag['sigma_rows'] if r['range_ok'] and r['elevation_ok']]
+    eligible = [r for r in diag['sigma_rows'] if r['range_ok']]
     if target == 'p_hit_ok' and eligible:
         best = max(eligible, key=lambda r: r['p_hit'])
         if best['p_hit'] < diag['min_hit_probability']:
@@ -300,7 +295,6 @@ def _physical_blocker(result):
         'associated': 'detections did not consistently associate with a track',
         'confirmed': 'matched tracks were not selected and confirmed with enough hits',
         'range_in_window': 'confirmed tracks were outside the configured range window',
-        'elevation_ok': 'the clay was below the minimum elevation',
         'p_hit_ok': 'hit probability was below the configured threshold',
         'best_moment': 'a later frame had a higher predicted hit probability',
         'fire': 'the actuator did not fire at eligible moments',

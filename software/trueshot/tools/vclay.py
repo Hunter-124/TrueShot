@@ -54,6 +54,7 @@ UP = np.array([0.0, 0.0, 1.0])
 PATH_STEP_S = 0.005
 MIN_PRESS_S = 0.8          # shorter presses hold no swing to fly a clay through
 MAX_TRACKING_DPS = 60.0    # faster than this the gun is being mounted or lowered, not swung on a clay
+VCLAY_MIN_BORE_EL_DEG = -3.0  # virtual clays are only flown where the bore was at least this high (not at the ground)
 IMU_FIFO_MS = 5.0          # age of the newest IMU sample when it is read (polled at 100 Hz)
 RATE_FACTOR = (0.35, 1.05)  # clay rate across the sky / gun swing rate at the planned shot
 RATE_SCATTER_DPS = 4.0     # plus this much of its own, per axis
@@ -304,8 +305,7 @@ class Bench:
                 continue
             R = press.R(t_exit)
             bore_w = _unit(R @ bore_g)
-            min_el = float(self.cfg.fire.min_elevation_deg)
-            if min_el > -90.0 and bore_w[2] < math.sin(math.radians(min_el + 2.0)):
+            if bore_w[2] < math.sin(math.radians(VCLAY_MIN_BORE_EL_DEG)):
                 continue
             rng_m = float(rng.uniform(max(float(self.cfg.fire.min_range_m) + 4.0, 14.0),
                                       min(float(self.cfg.fire.max_range_m) - 4.0, 36.0)))

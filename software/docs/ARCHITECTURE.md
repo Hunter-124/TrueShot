@@ -267,8 +267,8 @@ sigma = combined 1-sigma angular uncertainty sqrt(sig_track^2 + (w_clay*jitter)^
 pattern = shot.pattern_radius(dist)/dist; p_hit = P(|e + miss| < pattern) for an isotropic 2-D Gaussian e with sigma
 (a noncentral chi-square series; polar quadrature outside its range; no scipy), with the predicted miss shrunk
 by the prior cfg.fire.aim_prior_deg as far as the measurement supports it (FireSolver._p_hit). Fire when armed,
-track confirmed with >= cfg.fire.min_track_hits, range within [min_range_m, max_range_m], elevation >=
-min_elevation_deg (disabled when min_elevation_deg <= -90.0, the default), p_hit >= the bar of fire/policy.py (cfg.fire.min_hit_probability, lowered by FirePolicy when
+track confirmed with >= cfg.fire.min_track_hits, range within [min_range_m, max_range_m] (no elevation limit: a stand can shoot downward),
+p_hit >= the bar of fire/policy.py (cfg.fire.min_hit_probability, lowered by FirePolicy when
 cfg.fire.adaptive) AND p_hit(now) >= p_hit(now + k*frame_period) for k = 1..horizon_frames (i.e. now is the best
 moment). decision.extra["fire_at_ns"] is when the command is to go out (now, or later inside the frame period). `FireDecision.reason` always says why not when fire is False; when armed is False
 the reason contains "not armed" (consumers match with `in`, never equality).

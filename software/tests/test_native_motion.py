@@ -396,12 +396,7 @@ def test_detector_parity_slow_test(scene):
     cam, mount = T.make_cam(), T.make_mount()
     rays = T.make_rays(cam)
     tex = T.make_world() if scene == "world" else T.make_sky_trees(T.make_sky())
-    # With subpixel=true the main A/B pass already sees the 1.5 deg/s mover on textured world; disable subpixel
-    # on world so _slow_pass actually adds pixels and its C/Python parity is exercised there too.
-    sets = ["vision.scale=2", "vision.slow_gain=2.5"]
-    if scene == "world":
-        sets.append("vision.subpixel=false")
-    on, off = _pair(sets, None, cam, mount)
+    on, off = _pair(["vision.scale=2", "vision.slow_gain=2.5"], None, cam, mount)
     slow = T.centred(cam, mount, 1.5, 8.0, 140.0, 0.0, t_c=0.4)
     fast = T.centred(cam, mount, 30.0, 8.0, 40.0, 5.0, t_c=0.5)
     rng = np.random.default_rng(5)
@@ -486,85 +481,3 @@ def test_motion_kernel(trial):
         assert np.array_equal(g_, w_), k
     assert cmD.tobytes() == np.ascontiguousarray(mD).tobytes()
     assert _strict(kp.sigma_n) == _strict(sig)
-
-
-@pytest.mark.parametrize("trial", range(30))
-def test_gn2d(trial):
-    """trueshot_motion_gn2d == align_gn_2d bit for bit on smooth/textured/shifted/tiny/masked images."""
-    rng = np.random.default_rng(4000 + trial)
-    if trial == 0:
-        h, w = 12, 14
-    elif trial % 4 == 0:
-        h, w = 200, 320
-    else:
-        h, w = int(rng.integers(24, 160)), int(rng.integers(24, 240))
-    if trial % 6 == 1:
-        cur = np.full((h, w), 120, np.uint8)
-        ref = cur.copy()
-    else:
-        import cv2
-        base = cv2.GaussianBlur(rng.uniform(20, 220, (h, w)).astype(np.float32), (0, 0), 1.5)
-        sx, sy = float(rng.uniform(-1.5, 1.5)), float(rng.uniform(-1.5, 1.5))
-        M_s = np.array([[1.0, 0.0, sx], [0.0, 1.0, sy]], dtype=np.float32)
-        cur = np.clip(np.rint(base), 0, 255).astype(np.uint8)
-        ref = np.clip(np.rint(cv2.warpAffine(base, M_s, (w, h), borderMode=cv2.BORDER_REFLECT)), 0, 255).astype(np.uint8)
-    mask = None if trial % 3 == 0 else _mask(rng, h, w, 0.85)
-    m_work = np.eye(3, dtype=np.float64)
-    m_work[:2, :2] += rng.normal(0, 0.005, (2, 2))
-    m_work[:2, 2] = rng.normal(0, 0.4, 2)
-    m_work[2, :2] = rng.normal(0, 1e-5, 2)
-    m_work = np.ascontiguousarray(m_work, np.float64)
-    a = float(rng.uniform(0.7, 1.4)) if trial % 5 else 1.0
-    b = float(rng.uniform(-15.0, 15.0)) if trial % 5 else 0.0
-    out_shift = np.zeros(2, dtype=np.float64)
-    c_ok = bool(K.gn2d(_p(cur), _p(ref), _p(mask), h, w, _p(m_work), a, b, _p(out_shift)))
-    py_du, py_dv, py_ok = M.align_gn_2d(cur, ref, m_work, mask, a, b)
-    assert c_ok == py_ok
-    assert _strict((float(out_shift[0]), float(out_shift[1]))) == _strict((py_du, py_dv))
-
-
-@pytest.mark.parametrize("trial", range(36))
-def test_motion_kernel_2x2(trial):
-    """trueshot_motion_kernel_2x2 == motion_kernel_2x2 bit for bit."""
-    rng = np.random.default_rng(5000 + trial)
-    h, w = (200, 320) if trial % 4 == 0 else (int(rng.integers(1, 140)), int(rng.integers(1, 230)))
-    cell = int(rng.choice([8, 8, 5, 2, 300]))
-    cur, ra, rb = (_imgs(rng, h, w, "rand" if trial % 5 else "few") for _ in range(3))
-    sv = _mask(rng, h, w, 0.95)
-    mask = None if trial % 3 == 0 else _mask(rng, h, w, 0.8)
-    ma = np.eye(3, dtype=np.float64)
-    mb = np.eye(3, dtype=np.float64)
-    for mat in (ma, mb):
-        mat[:2, :2] += rng.normal(0, 0.03, (2, 2))
-        mat[:2, 2] = rng.normal(0, 20.0 if trial % 7 else 20000.0, 2)
-        if trial % 3 == 0:
-            mat[2, :2] = rng.normal(0, 1e-4, 2)
-    ma, mb = np.ascontiguousarray(ma), np.ascontiguousarray(mb)
-    ga, gb = (int(rng.integers(150, 400)), int(rng.integers(-3000, 3000))), (256, 128)
-    prm = (float(rng.uniform(2, 6)), float(rng.uniform(2, 6)), float(rng.uniform(0, 10)), float(rng.uniform(0, 5)))
-    bufs = M.KernelBuffers(h, w, cell)
-    D, binary, thr, mD, sig = M.motion_kernel_2x2(cur, ra, rb, sv, mask, ma, mb, ga, gb, cell, *prm, bufs)
-    want = [x.copy() for x in (D, binary, thr, bufs.wa, bufs.wb, bufs.va, bufs.vb)]
-    kp = _native.MotionKParams()
-    ch, cw = -(-h // cell), -(-w // cell)
-    out = [np.zeros((h, w), np.uint8) for _ in range(6)] + [np.zeros((ch, cw), np.uint8)]
-    cells = [np.zeros((ch, cw), np.int64) for _ in range(4)]
-    cmD = np.zeros((ch, cw))
-    scratch = np.zeros(max(6 * h * w + 64, 64), np.uint8)
-    kp.h, kp.w, kp.block, kp.env, kp.cell, kp.row_step, kp.cfar_box = h, w, M.WARP_BLOCK, 2, cell, M.NOISE_ROW_STEP, M.CFAR_BOX
-    kp.cfar_guard = M.CFAR_GUARD
-    kp.ga, kp.oa, kp.gb, kp.ob = *ga, *gb
-    kp.cur, kp.ref_a, kp.ref_b, kp.src_valid, kp.mask = _p(cur), _p(ra), _p(rb), _p(sv), _p(mask)
-    kp.D, kp.binary, kp.wa, kp.wb, kp.va, kp.vb, kp.thr = (_p(o) for o in out)
-    kp.mD = _p(cmD)
-    kp.SD, kp.ND, kp.SA, kp.NA = (_p(c) for c in cells)
-    kp.scratch = _p(scratch)
-    kp.t_min_dn, kp.noise_k, kp.cfar_gain, kp.texture_gain = prm
-    kp.abs_to_sigma, kp.noise_quantile, kp.noise_min_fill = M.ABS_TO_SIGMA, M.NOISE_QUANTILE, M.NOISE_MIN_FILL
-    assert K.kernel_2x2(ctypes.byref(kp), _p(ma), _p(mb)) == 0
-    got = [out[0], out[1], out[6], out[2], out[3], out[4], out[5]]
-    for k, (g_, w_) in enumerate(zip(got, want)):
-        assert np.array_equal(g_, w_), k
-    assert cmD.tobytes() == np.ascontiguousarray(mD).tobytes()
-    assert _strict(kp.sigma_n) == _strict(sig)
-

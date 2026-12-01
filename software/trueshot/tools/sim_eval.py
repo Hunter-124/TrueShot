@@ -114,12 +114,9 @@ def shot_outcome(source: SyntheticSource, mount, shot, cfg: Config, t_fire_ns: i
             continue
         # The trajectory curve clamps outside its domain for swing construction.  It is
         # not a stationary target before launch or after the simulated flight ends.
-        # A shot that left the muzzle while the clay was still in flight still counts at
-        # arrival even a few ms past curve.t_end (servo delay + ToF on late doubles/
-        # outgoing: miss 5-16 cm inside a 53 cm pattern was scored "no clay in flight").
-        t_arr = t_s(res[3])
-        live = sc.clay_in_flight(t_arr, c.index) or (
-            sc.clay_in_flight(t_s(t_exit_ns), c.index) and sc.clay_intact(t_arr, c.index))
+        # Only a clay still in flight when the charge ARRIVES can be hit: past curve.t_end the curve is clamped
+        # to its last point (the clay has landed), so a "miss" measured there is against a frozen clay.
+        live = sc.clay_in_flight(t_s(res[3]), c.index)
         candidates.append((live, res[4] / max(res[5], 1e-9), c.index, res))
 
     # Debris: the fragment the pattern passes closest to (in pattern radii) while it is still visible.

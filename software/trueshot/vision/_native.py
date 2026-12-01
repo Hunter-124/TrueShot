@@ -255,7 +255,7 @@ def _load_front(lib: ctypes.CDLL) -> None:
     front_status = "loaded"
 
 
-MOTION_ABI = 6        # TRUESHOT_MOTION_ABI in _measure.c
+MOTION_ABI = 5        # TRUESHOT_MOTION_ABI in _measure.c
 MOTION_DET_COLS = 15  # MO_DET_COLS: u, v, area, diameter, contrast, snr, score, bbox x, y, w, h, stab u, v, mass, minor
 motion_status = "not loaded"
 _motion = None
@@ -358,9 +358,7 @@ def _load_motion(lib: ctypes.CDLL) -> None:
         "reg2": (ctypes.c_int, [p, d]),
         "field_extra": (None, [p, i32, i32, i32, i32, p, p, p, p, p, p, d, p, p]),
         "offsets": (None, [p, i32, i32, i32, p, i32, i32, p, p, p, p, p, p, d, p, p, p, p, p, p]),
-        "gn2d": (ctypes.c_int, [p, p, p, i32, i32, p, d, d, p]),
         "kernel": (ctypes.c_int, [p]),
-        "kernel_2x2": (ctypes.c_int, [p, p, p]),
         "measure": (ctypes.c_int, [p]),
     }
     fns = {}

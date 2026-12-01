@@ -197,9 +197,6 @@ class VisionConfig:
     slow_gain: float = 0.0
     slow_min_extra_ms: float = 60.0
     slow_edge_k: float = 2.0
-    subpixel: bool = True
-    subpixel_cfar_gain: float = 10.0
-    subpixel_texture_gain: float = 4.0
 
 
 @dataclass
@@ -256,7 +253,6 @@ class FireConfig:
     max_shots_per_arm: int
     min_range_m: float
     max_range_m: float
-    min_elevation_deg: float
     watchdog_ms: float
     max_imu_age_ms: float = 100.0
     gun_accel_sigma_frac: float = 0.6
