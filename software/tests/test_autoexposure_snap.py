@@ -242,7 +242,7 @@ def test_out_of_range_scenes_are_reported():
     bright = SimCam()
     bright.run(lambda t: sky(1.0), 1.0)                   # clipped at 9 us, gain 1
     st = bright.ae.status
-    assert st.state == "too_bright" and (st.exposure_us, st.gain) == (9, 1) and "ND filter" in st.message()
+    assert st.state == "too_bright" and (st.exposure_us, st.gain) == (9, 1) and "clipped" in st.message() and "usable" not in st.message()
     dark = SimCam()
     dark.run(lambda t: sky(2e-7), 2.0)
     st = dark.ae.status

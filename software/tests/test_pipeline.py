@@ -287,8 +287,19 @@ def test_exposure_out_of_range_is_in_the_telemetry_and_warned_once(tmp_path, cap
             pipe._check_exposure(int(3.1e9))             # still there after 2 s: say so ...
             pipe._check_exposure(int(9e9))               # ... once
         assert first == {"state": "too_bright", "level_dn": 255.0, "clip_pct": 60.0, "error_stops": -1.6}
-        assert len(caplog.records) == 1 and "ND filter" in caplog.records[0].getMessage()
+        assert len(caplog.records) == 1 and "clips" not in caplog.records[0].getMessage()
+        assert "60 % of the frame is clipped" in caplog.records[0].getMessage()
         assert json.loads(json.dumps(first))
+        # range 2026-11-29: over target at the shortest exposure with next to nothing at white is no alarm
+        caplog.clear()
+        source.ae_status = AeStatus("ok", 160.0, 0.0, 0.0, 120.0, 1.0)
+        pipe._check_exposure(int(10e9))
+        source.ae_status = AeStatus("too_bright", 210.0, 0.5, -1.2, 9.0, 1.0)
+        with caplog.at_level("INFO"):
+            pipe._check_exposure(int(11e9))
+            pipe._check_exposure(int(14e9))
+        said = [r for r in caplog.records if r.name == "trueshot.run"]
+        assert len(said) == 1 and said[0].levelname == "INFO" and "still usable" in said[0].getMessage()
     finally:
         pipe.close()
 

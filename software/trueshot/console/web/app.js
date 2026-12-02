@@ -307,7 +307,7 @@ function renderChrome() {
   const nofireMsg = nr ? `THE GUN DID NOT FIRE on ${nr} of ${shots} command(s) — no recoil. Safety on, empty chamber, a dud, or the lever is not breaking the trigger (trueshot find-break on an EMPTY gun).` : "";
   const camMsg = nofireMsg ? nofireMsg : ae && ae.state === "too_dark"
     ? "CAMERA CAN'T SEE — too dark at its longest exposure. In daylight: is the lens cap on, or the lens covered or fogged?"
-    : ae && ae.state === "too_bright" ? "CAMERA OVER-EXPOSED at its shortest exposure — the picture is clipped" : "";
+    : ae && ae.state === "too_bright" && (ae.clip_pct || 0) >= 3 ? `CAMERA OVER-EXPOSED at its shortest exposure — ${Math.round(ae.clip_pct)} % of the picture is clipped` : "";
   if (cb.dataset.msg !== camMsg) {
     cb.dataset.msg = camMsg;
     cb.innerHTML = camMsg ? `<div class="cam-banner">${icon("alert", 'width="14" height="14"')} ${esc(camMsg)}</div>` : "";

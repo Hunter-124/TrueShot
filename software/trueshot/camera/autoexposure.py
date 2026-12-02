@@ -117,6 +117,8 @@ class ToneCurve:
         return self.black_dn + out * (self.white_dn - self.black_dn)
 
 
+CLIP_HARM_PCT = 3.0   # too_bright below this much of the frame at white is over target, not harmful
+
 @dataclasses.dataclass(frozen=True)
 class AeSettings:
     target_dn: float = 160.0        # where the highlight percentile is held (output DN)
@@ -165,9 +167,16 @@ class AeStatus:
     def message(self) -> str:
         """One line for a log; empty when there is nothing to say."""
         if self.state == "too_bright":
+            if self.clip_pct < CLIP_HARM_PCT:
+                # range 2026-11-29: "too bright" all afternoon, yet the recorded sky sat at 175-225 of 255 with
+                # 0-0.5 % of pixels at white: over the AE's target, not harmed. Said once in the log, no alarm
+                return (f"brighter than the exposure target even at the shortest exposure ({self.exposure_us:.0f} us, "
+                        f"gain {self.gain:.1f}, {abs(self.error_stops):.1f} stops over) but only "
+                        f"{self.clip_pct:.1f} % clipped: the picture is still usable")
             return (f"scene too bright for the camera: {self.clip_pct:.0f} % of the frame is clipped at the "
                     f"shortest exposure ({self.exposure_us:.0f} us, gain {self.gain:.1f}), at least "
-                    f"{abs(self.error_stops):.1f} stops over - fit an ND filter or a smaller aperture")
+                    f"{abs(self.error_stops):.1f} stops over - clays against the clipped part cannot be seen "
+                    "(a darker filter in front of the lens would help)")
         if self.state == "too_dark":
             under = f"{self.error_stops:.1f} stops under" if self.error_stops > 0.05 else "only just exposed"
             return (f"scene too dark for the camera: {under} at the longest exposure and highest gain allowed "
