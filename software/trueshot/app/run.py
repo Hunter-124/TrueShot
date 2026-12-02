@@ -48,6 +48,7 @@ from trueshot.imu.attitude import AttitudeEstimator, FixedAttitude
 from trueshot.imu.mpu6050 import NullImu, open_imu
 from trueshot.optics import CameraModel, MountModel, combined_mask
 from trueshot.types import Frame, MonotonicClock
+from trueshot.app.blackbox import BlackBox
 from trueshot.vision.clutter import StaticFilter
 from trueshot.vision.detector import ClayDetector
 from trueshot.vision.handover import pack_hints, scenery_dirs
@@ -265,6 +266,9 @@ class Pipeline:
         _lf = os.environ.get("TRUESHOT_LOG_FILE")
         self._shot_box_path = resolve_path(_lf).with_name("shots.jsonl") if _lf else None
         self._shot_box_lock = threading.Lock()
+        # the black box beside it (app/blackbox.py): what the gun was doing when the power went, ~10 ms late at most
+        self.blackbox = BlackBox(resolve_path(_lf).parent / "blackbox") if _lf else None
+        self._bb_armed = False
         self._recorder_is_writer = False
         self._press_ns: int | None = None  # source-clock time the current press began (armed recording)
         self._clip_procs: list = []
@@ -353,6 +357,10 @@ class Pipeline:
                 self.health = read_health()
             except Exception:  # noqa: BLE001 - read_health never raises; a thread must not die if it ever does
                 pass
+            if self.blackbox is not None:
+                h = self.health or {}
+                self.blackbox.record({"k": "hb", "temp": h.get("cpu_temp_c"),
+                                      "thr": (h.get("throttled") or {}).get("hex"), "shots": self.shots})
             if self._health_stop.wait(HEALTH_PERIOD_S):
                 return
 
@@ -365,6 +373,8 @@ class Pipeline:
         self._health_stop.clear()
         self._health_thread = threading.Thread(target=self._health_loop, name="trueshot-health", daemon=True)
         self._health_thread.start()
+        if self.blackbox is not None:
+            self._start_blackbox()
         if self.status_led is not None:
             self.status_led.set(WAIT)  # fast blink until the first frame has been through the pipeline
             self.status_led.start()
@@ -427,6 +437,8 @@ class Pipeline:
             self._window_open = False
         if self.status_led is not None:
             self.status_led.close()  # off: nothing is watching the button any more
+        if self.blackbox is not None:
+            self.blackbox.close("stop")  # the mark of a clean end: a file without it ended in a power cut
         if self._own_gpio:
             self.gpio.close()
 
@@ -463,9 +475,41 @@ class Pipeline:
         else:
             raise ValueError(f"record.mode must be off|armed|continuous, got {mode!r}")
 
+    def _start_blackbox(self) -> None:
+        bb = self.blackbox
+        info = {"live": bool(self.cfg.fire.live), "actuator": str(self.cfg.actuator.type)}
+        act = self.actuator
+        pwm = getattr(act, "pwm", None)
+        if act is not None and getattr(act, "kind", "") == "servo":
+            info["servo"] = {"rest_us": act.rest_us, "fire_us": act.fire_pulse_us, "break_us": act.break_us,
+                             "preload_us": act.preload_us, "hold_ms": round(act.hold_s * 1e3)}
+        if pwm is not None and not getattr(pwm, "_bb_tapped", False):
+            # every PWM command into the box: what the servo was told around a cut (drive = current drawn)
+            for name, op in (("set_pulse_us", "pulse"), ("restart_pulse_us", "restart"), ("disable", "limp")):
+                fn = getattr(pwm, name, None)
+                if fn is None:
+                    continue
+
+                def tap(*a, _fn=fn, _op=op, **kw):
+                    bb.record({"k": "pwm", "op": _op, "us": (round(float(a[0]), 1) if a else None)})
+                    return _fn(*a, **kw)
+
+                try:
+                    setattr(pwm, name, tap)
+                except AttributeError:  # a slotted class: the box goes without servo lines
+                    pass
+            try:
+                pwm._bb_tapped = True
+            except AttributeError:
+                pass
+        bb.start(info)
+
     def _on_arming_change(self, armed: bool, t_ns: int) -> None:
         """Ring recorder: a held press is one session, from the preroll before the button went down to the
         postroll after the operator lets go."""
+        self._bb_armed = bool(armed)
+        if self.blackbox is not None:
+            self.blackbox.event({"type": "arming", "armed": bool(armed), "t_ns": int(t_ns)})
         if armed:
             # in the log at once (a press is otherwise only logged when it ends): a power cut DURING a press,
             # lever loaded and the Pi at full work, then shows as a press that started and never ended
@@ -573,6 +617,8 @@ class Pipeline:
 
     def _event(self, ev: dict) -> None:
         self.events.append(ev)
+        if self.blackbox is not None:
+            self.blackbox.event(ev)
         if ev.get("type") in ("recoil", "no_recoil"):
             self._shot_box({"wall": time.strftime("%Y-%m-%d %H:%M:%S"), "event": ev})
         if self.recorder is not None:
@@ -728,6 +774,8 @@ class Pipeline:
     def _take_imu(self, samples: list) -> None:
         """New IMU samples: into the attitude, and past the recoil detector while a shot is awaited."""
         self.attitude.update(samples)
+        if self.blackbox is not None and (self._bb_armed or self.recoil.waiting):
+            self.blackbox.imu(samples)
         if self.recoil.waiting:
             for rec in self.recoil.feed(samples):
                 self._on_recoil(rec)
@@ -1159,6 +1207,12 @@ class Pipeline:
             self._event(ev)
             self._shot_box({"wall": time.strftime("%Y-%m-%d %H:%M:%S"), "event": ev, "frame": tele})
 
+        if self.blackbox is not None and (armed or fired):
+            d = tele["decision"]
+            self.blackbox.record({"k": "f", "t": int(frame.t_capture_ns), "fps": round(float(self.fps), 1),
+                                  "det": tele["n_detections"], "trk": d.get("track_id"),
+                                  "p": None if d.get("p_hit") is None else round(float(d["p_hit"]), 3),
+                                  "why": d.get("reason"), "fire": bool(fired)})
         self._record(frame, samples, tele)
         if fired and self.recorder is not None and not self._recorder_is_writer and self._press_ns is None:
             self.recorder.trigger(now, tag="fire")  # a shot outside a recorded press (cannot happen on the gun)

@@ -37,6 +37,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "doctor": ("trueshot.tools.doctor", "offline config, calibration and layout consistency checks (no hardware)"),
     "sensitivity": ("trueshot.tools.sensitivity", "error budget: miss vs latency, range, PWM jitter for the MG996R build"),
     "tune": ("trueshot.tools.tune", "offline parameter search over the synthetic closed-loop evaluation"),
+    "blackbox": ("trueshot.tools.blackbox", "how each run ended: clean stop or power cut, and what the gun was doing (fire, recoil, servo, supply)"),
     "explain": ("trueshot.tools.explain", "why did (or didn't) it fire: per-frame decision funnel over a run"),
     "console": ("trueshot.console.server", "TrueShot Console: the web app for setup, calibration and recorded presses (port 80)"),
     "calrig": ("trueshot.tools.calrig", "CalRig B yaw table: info, home, jog, run <procedure>, estop, analyze (unloaded gun only)"),

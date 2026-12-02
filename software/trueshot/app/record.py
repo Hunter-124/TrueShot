@@ -52,6 +52,18 @@ TELEMETRY_JSONL = "telemetry.jsonl"  # one line per processed frame: what the pi
 SUMMARY_JSON = "summary.json"        # the press at a glance (summarise_session)
 
 
+def _boot_id() -> str:
+    from trueshot.app.blackbox import boot_id  # noqa: PLC0415
+
+    return boot_id()
+
+
+def _uptime_s() -> float | None:
+    from trueshot.app.blackbox import uptime_s  # noqa: PLC0415
+
+    return uptime_s()
+
+
 def _fsync_dir(path: Path) -> None:
     """fsync every file of a directory and the directory itself (best effort; a no-op where unsupported)."""
     try:
@@ -309,6 +321,10 @@ class SessionWriter:
             "fps": self.fps,
             "frames": self.frames_written,
             "created": now_iso(),
+            # the Pi has no clock: after a power cut its date jumps back and names interleave. The kernel's boot
+            # id and the uptime put sessions in their true order (and match the black box, app/blackbox.py)
+            "boot_id": _boot_id(),
+            "uptime_s": _uptime_s(),
             "complete": complete,
         })
         save_json(self.path / META_JSON, meta)
