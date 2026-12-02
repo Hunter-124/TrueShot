@@ -267,7 +267,9 @@ class Pipeline:
         self._shot_box_path = resolve_path(_lf).with_name("shots.jsonl") if _lf else None
         self._shot_box_lock = threading.Lock()
         # the black box beside it (app/blackbox.py): what the gun was doing when the power went, ~10 ms late at most
-        self.blackbox = BlackBox(resolve_path(_lf).parent / "blackbox") if _lf else None
+        # (~1 ms a frame on the Pi 3B while the button is held; TRUESHOT_BLACKBOX=0 turns it off)
+        self.blackbox = (BlackBox(resolve_path(_lf).parent / "blackbox")
+                         if _lf and os.environ.get("TRUESHOT_BLACKBOX", "1") != "0" else None)
         self._bb_armed = False
         self._recorder_is_writer = False
         self._press_ns: int | None = None  # source-clock time the current press began (armed recording)
@@ -774,7 +776,7 @@ class Pipeline:
     def _take_imu(self, samples: list) -> None:
         """New IMU samples: into the attitude, and past the recoil detector while a shot is awaited."""
         self.attitude.update(samples)
-        if self.blackbox is not None and (self._bb_armed or self.recoil.waiting):
+        if self.blackbox is not None and (self._bb_armed or self.recoil.waiting or bool(self.arming.armed)):
             self.blackbox.imu(samples)
         if self.recoil.waiting:
             for rec in self.recoil.feed(samples):

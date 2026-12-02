@@ -66,6 +66,11 @@ def analyse(records: list[dict]) -> dict:
         out["ended"] = "clean stop"
         out["verdict"] = f"clean stop ({stop.get('why')})"
         return out
+    if any(r.get("k") == "eof" for r in records):
+        out["ended"] = "CRASH"
+        out["verdict"] = ("the PIPELINE died (a crash or a kill) but the Pi stayed up: not a power cut. "
+                          "Its traceback is in the run log / journalctl -u trueshot-run")
+        return out
     out["ended"] = "POWER CUT"
     if not fires:
         out["verdict"] = (f"POWER CUT with no fire command this run (last record {out['ran_s']} s after start; "
@@ -131,8 +136,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(results, indent=1))
     cuts = sum(1 for r in results if r.get("ended") == "POWER CUT")
+    crashes = sum(1 for r in results if r.get("ended") == "CRASH")
     if not args.json:
-        print(f"{len(results)} run(s), {cuts} ended in a power cut")
+        print(f"{len(results)} run(s), {cuts} ended in a power cut, {crashes} in a crash")
     return 0
 
 

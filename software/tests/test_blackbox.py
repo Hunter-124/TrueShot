@@ -17,7 +17,7 @@ G = 9.80665
 def _wait(bb: BlackBox, kind: str, timeout: float = 5.0, **match) -> list[dict]:
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        recs = read(bb.path)
+        recs = read(bb.path) if bb.path.exists() else []
         if any(r.get("k") == kind and all(r.get(k) == v for k, v in match.items()) for r in recs):
             return recs
         time.sleep(0.01)
@@ -63,9 +63,8 @@ def test_a_cut_after_the_recoil_and_a_cut_before_it_are_told_apart(tmp_path):
         bb.imu(samples)
         bb.record({"k": "f", "m": cmd + int(last_imu_ms * 1e6)})
         _wait(bb, "f")
-        bb._stop.set()                               # stop the writer WITHOUT a stop record: the power went
-        bb._wake.set()
-        bb._thread.join(2.0)
+        bb._proc.kill()                              # the writer stops dead, no stop record: the power went
+        bb._proc.join(5.0)
         return analyse(read(bb.path))
 
     after = run("after", 90.0, 66.0)
@@ -101,3 +100,14 @@ def test_the_pipeline_keeps_a_black_box_beside_its_log_file(tmp_path, monkeypatc
     recs = read(pipe.blackbox.path)
     assert recs[0]["k"] == "start" and recs[-1]["k"] == "stop"
     assert analyse(recs)["no_recoils"] == 1
+
+
+def test_a_pipeline_that_dies_without_closing_is_a_crash_not_a_power_cut(tmp_path):
+    bb = BlackBox(tmp_path / "bb", size_bytes=1 << 20, uv_path=None)
+    bb.start()
+    bb.event({"type": "arming", "armed": True})
+    _wait(bb, "ev")
+    bb._conn.close()                                 # what the OS does when the pipeline process dies
+    bb._proc.join(5.0)
+    res = analyse(read(bb.path))
+    assert res["ended"] == "CRASH" and "not a power cut" in res["verdict"]

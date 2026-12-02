@@ -8,17 +8,22 @@ never reached the card. The Pi has no clock either: after a cut its date jumps b
 This file is written so that a cut loses at most the last ~10 ms:
 
 - one file per pipeline start, named by the kernel's boot id (unique per boot, unlike the date) and a counter;
-- PREALLOCATED (filled with zeros and fsync'd at start, in the background), so a write is an overwrite of
-  blocks that already exist: `fdatasync` then has no metadata to journal and takes 1.6 ms (p95 3.4) on the
-  Pi 3B's card, against 20-100 ms for an append;
-- a writer thread flushes whatever is queued every FLUSH_S (10 ms);
-- records are JSON lines; the reader stops at the first NUL byte (the unwritten tail).
+- PREALLOCATED (filled with zeros and fsync'd at start), so a write is an overwrite of blocks that already
+  exist: `fdatasync` then has no metadata to journal and takes 1.6 ms (p95 3.4) on the Pi 3B's card, against
+  20-100 ms for an append;
+- written by a PROCESS of its own, fed through a pipe: the frame loop only pickles a small record (a writer
+  thread in the pipeline's process cost the Pi 3B ~2 ms a frame in detection alone, interpreter lock);
+  the writer flushes whatever arrived every FLUSH_S (10 ms) and at once after an event;
+- records are JSON lines; the reader stops at the first NUL byte (the unwritten tail) or a torn line.
 
 What goes in: a start record (boot id, uptime, wall clock as the Pi believes it, servo pulses), a heartbeat
-every second (Pi temperature and supply / throttle flags), the Pi's under-voltage alarm whenever it changes
+every 2 s (Pi temperature and supply / throttle flags), the Pi's under-voltage alarm whenever it changes
 (rpi_volt in0_lcrit_alarm, read every 50 ms), the arming button, every event (fire / recoil / no_recoil),
 every servo PWM command, and while the button is held or a shot is awaited: one line per frame and every IMU
-sample (500 Hz). A clean stop writes a stop record, so a file without one ended in a power cut.
+sample (500 Hz). How a file ends says how the run ended:
+  stop   the pipeline closed cleanly
+  eof    the pipeline process died (a crash, a kill) but the Pi stayed up: the writer saw its pipe close
+  none   the power went (or the whole Pi hung)
 `trueshot blackbox` reads them back (tools/blackbox.py).
 
 Nothing here can stop the gun: every error is logged once and the box goes quiet.
@@ -29,6 +34,7 @@ from __future__ import annotations
 import glob
 import json
 import logging
+import multiprocessing as mp
 import os
 import threading
 import time
@@ -42,6 +48,7 @@ UV_POLL_S = 0.050
 KEEP_FILES = 40
 UV_GLOB = "/sys/class/hwmon/hwmon*/in0_lcrit_alarm"
 SUFFIX = ".bb"
+_URGENT = "!"   # a record kind prefixed with this is flushed at once
 
 
 def boot_id() -> str:
@@ -59,6 +66,8 @@ def uptime_s() -> float | None:
 
 
 class BlackBox:
+    """The pipeline's side: queue records into the pipe. The file is the writer process's business."""
+
     def __init__(self, directory: str | os.PathLike, size_bytes: int = SIZE_BYTES, keep: int = KEEP_FILES,
                  uv_path: str | None = None, flush_s: float = FLUSH_S, clock=time.monotonic_ns):
         self.dir = Path(directory)
@@ -70,147 +79,69 @@ class BlackBox:
             hits = sorted(glob.glob(UV_GLOB))
             uv_path = hits[0] if hits else None
         self.uv_path = uv_path
-        self._uv: int | None = None
-        self._uv_next = 0.0
-        self._pending: list[bytes] = []
-        self._lock = threading.Lock()
-        self._wake = threading.Event()
-        self._stop = threading.Event()
-        self._thread: threading.Thread | None = None
-        self._fd: int | None = None
-        self._off = 0
-        self._full = False
+        self._conn = None
+        self._proc = None
+        self._send_lock = threading.Lock()  # frame loop, health thread and servo timers all send
         self._dead = False
         self.path: Path | None = None
 
     # ------------------------------------------------------------------ producer side (any thread)
     def record(self, rec: dict) -> None:
-        if self._dead:
+        if self._dead or self._conn is None:
             return
         rec.setdefault("m", int(self._clock()))
         try:
-            line = (json.dumps(rec, separators=(",", ":"), default=_plain) + "\n").encode()
-        except (TypeError, ValueError) as exc:
-            log.debug("black box: unencodable record %r: %s", rec.get("k"), exc)
-            return
-        with self._lock:
-            self._pending.append(line)
+            with self._send_lock:
+                self._conn.send(rec)
+        except (OSError, ValueError, TypeError) as exc:  # the writer is gone, or an unpicklable value
+            self._give_up(f"send failed: {exc}")
 
     def event(self, ev: dict) -> None:
-        self.record({"k": "ev", **ev})
-        self._wake.set()  # a fire / recoil goes to the card now, not at the next tick
+        self.record({"k": _URGENT + "ev", **ev})  # a fire / recoil goes to the card now, not at the next tick
 
     def imu(self, samples) -> None:
         if not samples:
             return
-        rows = []
-        for s in samples:
-            a, g = s.accel, s.gyro
-            rows.append([int(s.t_ns), round(float(a[0]), 2), round(float(a[1]), 2), round(float(a[2]), 2),
-                         round(float(g[0]), 3), round(float(g[1]), 3), round(float(g[2]), 3)])
-        self.record({"k": "imu", "s": rows})
+        self.record({"k": "imu", "s": [(int(s.t_ns), float(s.accel[0]), float(s.accel[1]), float(s.accel[2]),
+                                        float(s.gyro[0]), float(s.gyro[1]), float(s.gyro[2])) for s in samples]})
 
     # ------------------------------------------------------------------ lifecycle
     def start(self, info: dict | None = None) -> None:
-        if self._thread is not None or self._dead:
+        if self._proc is not None or self._dead:
             return
         try:
             self.dir.mkdir(parents=True, exist_ok=True)
             bid = boot_id()
             n = len(list(self.dir.glob(f"{bid}-*{SUFFIX}")))
             self.path = self.dir / f"{bid}-{n:02d}{SUFFIX}"
-            self._fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o644)
-        except OSError as exc:
-            self._give_up(f"cannot open: {exc}")
+            self.path.touch()  # the name is taken now; the writer preallocates it
+            ctx = mp.get_context("spawn")  # nothing of the pipeline's threads or camera handles in the child
+            recv, self._conn = ctx.Pipe(duplex=False)
+            self._proc = ctx.Process(target=_writer_main, name="trueshot-blackbox", daemon=True,
+                                     args=(recv, str(self.path), self.size, self.keep, self.uv_path, self.flush_s))
+            self._proc.start()
+            recv.close()
+        except (OSError, ValueError) as exc:
+            self._give_up(f"cannot start: {exc}")
             return
         self.record({"k": "start", "boot": boot_id(), "up_s": uptime_s(), "wall": time.strftime("%Y-%m-%d %H:%M:%S"),
-                     "uv_path": self.uv_path, **(info or {})})
-        self._thread = threading.Thread(target=self._run, name="trueshot-blackbox", daemon=True)
-        self._thread.start()
+                     "pid": os.getpid(), "uv_path": self.uv_path, **(info or {})})
 
     def close(self, reason: str = "stop") -> None:
-        if self._thread is None:
+        if self._proc is None:
             return
         self.record({"k": "stop", "why": reason})
-        self._stop.set()
-        self._wake.set()
-        self._thread.join(timeout=5.0)
-        self._thread = None
-        if self._fd is not None:
-            try:
-                os.close(self._fd)
-            except OSError:
-                pass
-            self._fd = None
-
-    # ------------------------------------------------------------------ writer thread
-    def _run(self) -> None:
         try:
-            self._preallocate()
-            self._prune()
-        except OSError as exc:
-            self._give_up(f"cannot preallocate {self.path}: {exc}")
-            return
-        while True:
-            stopping = self._stop.is_set()
-            self._poll_uv()
-            self._flush()
-            if stopping or self._dead:
-                return
-            self._wake.wait(self.flush_s)
-            self._wake.clear()
-
-    def _preallocate(self) -> None:
-        chunk = b"\0" * (1 << 20)
-        left = self.size
-        off = 0
-        while left > 0:
-            n = min(left, len(chunk))
-            os.pwrite(self._fd, chunk[:n], off)
-            off += n
-            left -= n
-        os.fsync(self._fd)
-
-    def _prune(self) -> None:
-        files = sorted(self.dir.glob(f"*{SUFFIX}"), key=lambda p: p.stat().st_mtime)
-        for p in files[:-self.keep] if len(files) > self.keep else []:
-            if p != self.path:
-                try:
-                    p.unlink()
-                except OSError:
-                    pass
-
-    def _poll_uv(self) -> None:
-        if self.uv_path is None:
-            return
-        now = time.monotonic()
-        if now < self._uv_next:
-            return
-        self._uv_next = now + UV_POLL_S
-        try:
-            v = int(Path(self.uv_path).read_text().strip() or 0)
-        except (OSError, ValueError):
-            return
-        if v != self._uv:
-            self._uv = v
-            self.record({"k": "uv", "alarm": v})
-
-    def _flush(self) -> None:
-        with self._lock:
-            lines, self._pending = self._pending, []
-        if not lines or self._full:
-            return
-        data = b"".join(lines)
-        if self._off + len(data) > self.size:
-            self._full = True
-            log.warning("black box %s is full (%d MB): nothing more is kept this run", self.path, self.size >> 20)
-            return
-        try:
-            os.pwrite(self._fd, data, self._off)
-            os.fdatasync(self._fd)
-            self._off += len(data)
-        except OSError as exc:
-            self._give_up(f"write failed: {exc}")
+            with self._send_lock:
+                self._conn.send(None)  # the writer flushes and exits
+                self._conn.close()
+        except OSError:
+            pass
+        self._proc.join(timeout=10.0)
+        if self._proc.is_alive():
+            self._proc.kill()
+        self._proc = None
+        self._conn = None
 
     def _give_up(self, why: str) -> None:
         if not self._dead:
@@ -218,27 +149,116 @@ class BlackBox:
         self._dead = True
 
 
-def _plain(o):
+# ---------------------------------------------------------------------------------------- writer process
+def _writer_main(conn, path: str, size: int, keep: int, uv_path: str | None, flush_s: float) -> None:
     try:
-        import numpy as np  # noqa: PLC0415
-
-        if isinstance(o, np.generic):
-            return o.item()
-        if isinstance(o, np.ndarray):
-            return o.tolist()
-    except ImportError:
+        os.nice(5)  # below the frame loop, above nothing that matters
+    except OSError:
         pass
-    return str(o)
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+        _preallocate(fd, size)
+        _prune(Path(path).parent, keep, Path(path))
+    except OSError as exc:
+        print(f"black box: cannot preallocate {path}: {exc}", flush=True)
+        return
+    off = 0
+    full = False
+    uv_fd = None
+    uv_last = None
+    uv_next = 0.0
+    pending: list[bytes] = []
+    last_flush = time.monotonic()
+    done = False
+    while not done:
+        urgent = False
+        try:
+            if conn.poll(flush_s):
+                while True:  # drain everything that is waiting
+                    rec = conn.recv()
+                    if rec is None:
+                        done = True
+                        break
+                    k = rec.get("k", "")
+                    if k.startswith(_URGENT):
+                        rec["k"] = k[1:]
+                        urgent = True
+                    pending.append(_encode(rec))
+                    if not conn.poll(0):
+                        break
+        except (EOFError, OSError):
+            # the pipeline died without closing the box (a crash or a kill), the Pi is still up
+            pending.append(_encode({"k": "eof", "m": time.monotonic_ns()}))
+            done = True
+        now = time.monotonic()
+        if uv_path and now >= uv_next:
+            uv_next = now + UV_POLL_S
+            try:
+                if uv_fd is None:
+                    uv_fd = os.open(uv_path, os.O_RDONLY)
+                v = int(os.pread(uv_fd, 16, 0).strip() or 0)
+                if v != uv_last:
+                    uv_last = v
+                    pending.append(_encode({"k": "uv", "alarm": v, "m": time.monotonic_ns()}))
+                    urgent = True
+            except (OSError, ValueError):
+                pass
+        if pending and not full and (urgent or done or now - last_flush >= flush_s):
+            data = b"".join(x for x in pending if x)
+            pending = []
+            last_flush = now
+            if off + len(data) > size:
+                full = True
+                print(f"black box {path} is full ({size >> 20} MB): nothing more is kept this run", flush=True)
+                continue
+            try:
+                os.pwrite(fd, data, off)
+                os.fdatasync(fd)
+                off += len(data)
+            except OSError as exc:
+                print(f"black box: write failed: {exc}", flush=True)
+                return
+    os.close(fd)
+
+
+def _encode(rec: dict) -> bytes | None:
+    if rec.get("k") == "imu":
+        rec["s"] = [[t, round(ax, 2), round(ay, 2), round(az, 2), round(gx, 3), round(gy, 3), round(gz, 3)]
+                    for t, ax, ay, az, gx, gy, gz in rec.get("s") or []]
+    try:
+        return (json.dumps(rec, separators=(",", ":"), default=str) + "\n").encode()
+    except (TypeError, ValueError):
+        return None
+
+
+def _preallocate(fd: int, size: int) -> None:
+    chunk = b"\0" * (1 << 20)
+    off = 0
+    while off < size:
+        n = min(size - off, len(chunk))
+        os.pwrite(fd, chunk[:n], off)
+        off += n
+    os.fsync(fd)
+
+
+def _prune(directory: Path, keep: int, current: Path) -> None:
+    files = sorted(directory.glob(f"*{SUFFIX}"), key=lambda p: p.stat().st_mtime)
+    for p in files[:-keep] if len(files) > keep else []:
+        if p != current:
+            try:
+                p.unlink()
+            except OSError:
+                pass
 
 
 def read(path: str | os.PathLike) -> list[dict]:
     """The records of one black box file, up to the unwritten (zero) tail or a torn last line."""
-    out = []
     with open(path, "rb") as f:
         data = f.read()
     end = data.find(b"\0")
     if end >= 0:
         data = data[:end]
+    out = []
     for line in data.split(b"\n"):
         if not line:
             continue
