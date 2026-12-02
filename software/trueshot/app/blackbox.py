@@ -116,16 +116,18 @@ class BlackBox:
             self.path = self.dir / f"{bid}-{n:02d}{SUFFIX}"
             self.path.touch()  # the name is taken now; the writer preallocates it
             ctx = mp.get_context("spawn")  # nothing of the pipeline's threads or camera handles in the child
-            recv, self._conn = ctx.Pipe(duplex=False)
+            recv, conn = ctx.Pipe(duplex=False)
             self._proc = ctx.Process(target=_writer_main, name="trueshot-blackbox", daemon=True,
                                      args=(recv, str(self.path), self.size, self.keep, self.uv_path, self.flush_s))
             self._proc.start()
             recv.close()
-        except (OSError, ValueError) as exc:
+            # the start record goes first, before any other thread can see the pipe
+            conn.send({"k": "start", "m": int(self._clock()), "boot": boot_id(), "up_s": uptime_s(),
+                       "wall": time.strftime("%Y-%m-%d %H:%M:%S"), "pid": os.getpid(), "uv_path": self.uv_path,
+                       **(info or {})})
+            self._conn = conn
+        except (OSError, ValueError, TypeError) as exc:
             self._give_up(f"cannot start: {exc}")
-            return
-        self.record({"k": "start", "boot": boot_id(), "up_s": uptime_s(), "wall": time.strftime("%Y-%m-%d %H:%M:%S"),
-                     "pid": os.getpid(), "uv_path": self.uv_path, **(info or {})})
 
     def close(self, reason: str = "stop") -> None:
         if self._proc is None:

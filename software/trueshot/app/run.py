@@ -49,6 +49,7 @@ from trueshot.imu.mpu6050 import NullImu, open_imu
 from trueshot.optics import CameraModel, MountModel, combined_mask
 from trueshot.types import Frame, MonotonicClock
 from trueshot.app.blackbox import BlackBox
+from trueshot.camera.autoexposure import CLIP_HARM_PCT
 from trueshot.vision.clutter import StaticFilter
 from trueshot.vision.detector import ClayDetector
 from trueshot.vision.handover import pack_hints, scenery_dirs
@@ -309,7 +310,8 @@ class Pipeline:
             self._ae_since_ns, self._ae_warned = t_ns, False
         elif not self._ae_warned and t_ns - self._ae_since_ns >= EXPOSURE_WARN_S * 1e9:
             self._ae_warned = True
-            log.warning("exposure: %s", st.message())
+            harmless = st.state == "too_bright" and float(st.clip_pct) < CLIP_HARM_PCT
+            (log.info if harmless else log.warning)("exposure: %s", st.message())
         self._ae_state = st.state
         return {"state": st.state, "level_dn": round(float(st.level_dn), 1), "clip_pct": round(float(st.clip_pct), 2),
                 "error_stops": round(float(st.error_stops), 2)}
@@ -372,11 +374,11 @@ class Pipeline:
         if self._started:
             return
         self._started = True
+        if self.blackbox is not None:
+            self._start_blackbox()
         self._health_stop.clear()
         self._health_thread = threading.Thread(target=self._health_loop, name="trueshot-health", daemon=True)
         self._health_thread.start()
-        if self.blackbox is not None:
-            self._start_blackbox()
         if self.status_led is not None:
             self.status_led.set(WAIT)  # fast blink until the first frame has been through the pipeline
             self.status_led.start()
