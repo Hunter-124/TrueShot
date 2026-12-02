@@ -23,7 +23,7 @@ import os
 import sys
 from pathlib import Path
 
-from trueshot.app.blackbox import SUFFIX, read
+from trueshot.app.blackbox import SUFFIX, boot_id, read
 
 RECOIL_G = 5.0
 G = 9.80665
@@ -123,8 +123,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"no black box files (looked in {default_dir()})", file=sys.stderr)
         return 1
     results = []
+    this_boot = boot_id()
+    newest = max(files, key=lambda p: p.stat().st_mtime)
     for p in files:
         res = {"file": str(p), **analyse(read(p))}
+        if res.get("ended") == "POWER CUT" and res.get("boot") == this_boot:
+            # a power cut means a reboot: a file of THIS boot cannot have ended in one
+            if p == newest:
+                res["ended"] = "RUNNING"
+                res["verdict"] = "still running (this boot, the newest file)"
+            else:
+                res["ended"] = "KILLED"
+                res["verdict"] = ("ended without a stop record on this same boot: the pipeline was killed (not a "
+                                  "power cut, the Pi did not reboot)")
         results.append(res)
         if not args.json:
             print(f"{p.name}: up {res.get('up_s')} s at start, ran {res.get('ran_s')} s, {res.get('fires', 0)} fire "
