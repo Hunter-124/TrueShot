@@ -9,6 +9,11 @@ runs on the gun (Raspberry Pi 3 Model B v1.2) and on a laptop, where every stage
 exercised against synthetic scenes, a webcam or a recorded session. The binding module/API contract is
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); it wins over this file.
 
+> **Hardware generation.** This package, its config and its calibration data are for the gen-1 hardware (shotgun,
+> Raspberry Pi 3B, OV9281 camera, MPU-6050). The current CAD in [`../cad/`](../cad/) is the modular gen-2 hardware
+> (AR-15, Pi 5 + AI HAT+, GS camera, BNO085), which the software has not been ported to yet. Gen-1 mechanical
+> sources are at git tag `gen1-shotgun`.
+
 The build uses the TowerPro MG996R servo (`actuator.type = "servo"`). Its estimated command-to-break time is
 ~0.1 s versus ~0.7–1.1 s for the supported PQ12 fallback (`actuator.type = "pq12"`): at 20 m/s the clay travels
 ~2 m versus 14–22 m during that delay. Measure the installed servo's latency rather than relying on these estimates.
@@ -201,7 +206,7 @@ Reference results (2026-11-17, trigger delay 164 ms): `sim` 17 of 54 clays, `res
 - [docs/HITL.md](docs/HITL.md) — monitor-and-camera bench setup, end-to-end measurements, interpretation and IMU verification proposals.
 - [docs/PROTOTYPING.md](docs/PROTOTYPING.md) — Pi ↔ laptop (Ethernet / serial / HDMI), GPIO wiring table, hardware the software needs that is not yet on the BOM.
 - [docs/VISION_HANDOFF.md](docs/VISION_HANDOFF.md) — boundary for the vision developer: what the hardware side guarantees, plug-in points, measured open problems.
-- `../design/layout.md`, `../design/BOM.md`, `../design/assembly_sequence.md` — the mechanical side: every dimension the config quotes comes from there.
+- Mechanical side: the config and these docs were written against the gen-1 shotgun hardware. Every `design/layout.md`, `design/BOM.md` or `design/assembly_sequence.md` cited under `software/` means that file at git tag `gen1-shotgun` (`git show gen1-shotgun:design/layout.md`). The current modular hardware is documented in [`../design/`](../design/).
 
 Per-rig settings (pins, servo pulses, anything in `config/default.toml`) go in `config/local.toml`, applied after the
 defaults and before `--config` files; the `save` command inside `trueshot jog servo` writes it for you.
