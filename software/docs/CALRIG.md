@@ -2,7 +2,7 @@
 
 CalRig B is a motorised yaw table (NEMA 17 direct drive, 1:1, 0.1125 deg per microstep at 16 microsteps) that swings
 the **unloaded** gun so the gun-mounted MPU-6050 can be calibrated: gyro bias, gyro scale per axis, axis map and sign
-(`R_gun_imu`), IMU time offset, and a lost-step check of the rig itself. Mechanics: `design/calibration_rig.md`
+(`R_gun_imu`), IMU time offset, and a lost-step check of the rig itself. Mechanics: `design/shotgun/calibration_rig.md`
 section 7. Interface contract (pins, serial protocol, clock sync, run directory format):
 [CALRIG_PROTOCOL.md](CALRIG_PROTOCOL.md). Firmware, wiring, Vref and flashing:
 [../firmware/calrig_uno/README.md](../firmware/calrig_uno/README.md) — start there; this guide assumes the firmware
@@ -144,7 +144,7 @@ All with the gun **unloaded**, base clamped, arc clear. Replace the port if it i
 - `gyro_scale`: per chip axis multiplier, new in `calib/imu.json`; the IMU applies `(raw - bias) * gyro_scale`
   in the chip frame, then `R_gun_imu`. Absent = `[1,1,1]`, nothing changes for existing calibrations.
 - `R_gun_imu`: needs >= 2 poses. If it differs from the config map by more than a mount tolerance, the pod is not
-  mounted as `design/layout.md` says; do not apply a matrix that is not a signed permutation.
+  mounted as `design/shotgun/layout.md` says; do not apply a matrix that is not a signed permutation.
 - `time_offset_ns`: the rig measures how late the IMU **timestamps** are against the true table motion; the value
   is added to IMU timestamps. `trueshot calib-imu sync` measures the camera-IMU offset (which already contains it): use
   the rig value as an independent check of that number rather than stacking both.

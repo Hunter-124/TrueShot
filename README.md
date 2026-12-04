@@ -4,8 +4,8 @@
 predicts where it will be when the shot arrives, and a servo presses the trigger at the instant the two line up.
 The shooter only swings the gun and holds a button.
 
-The project has had two generations of hardware. The software and the results below come from the first; the CAD
-in this repository is the second.
+The project has had two generations of hardware, and both are in this repository. The software and the results
+below come from the first; the second is the current design.
 
 | | Gen 1 (built, two range days) | Gen 2 (current design, in CAD) |
 |---|---|---|
@@ -15,7 +15,7 @@ in this repository is the second.
 | Camera / IMU | OV9281 mono global shutter, 12 mm lens / MPU-6050 | Pi Global Shutter camera, 2.8–12 mm varifocal / BNO085 |
 | Power | 3S 2600 mAh pack inside the front module | 2S 21700 battery pod on the top rail, EN3 connectors, main switch |
 | Status | Designed, built and calibrated in 23 days (2026-10-25 to 2026-11-17) | Designed and fit-checked in CAD; not built yet |
-| Sources | git tag [`gen1-shotgun`](https://github.com/Hunter-124/TrueShot/tree/gen1-shotgun) | [`cad/`](cad/), [`design/`](design/) |
+| Sources | [`cad/shotgun/`](cad/shotgun/), [`design/shotgun/`](design/shotgun/) | [`cad/ar15/`](cad/ar15/), [`design/ar15/`](design/ar15/) |
 
 First live range day (gen 1): **two shots fired by the machine, two clays broken.** Second range day (2026-11-19):
 rebuilt trigger, two trips, a lot of power cuts. The afternoon was somewhat successful.
@@ -63,30 +63,30 @@ flowchart LR
 
 ## Hardware (gen 2, current)
 
-![The modular hardware on an AR-15: sensor module under the handguard, battery pod on the top rail, trigger set and grip at the lower](media/renders/trueshot_ar15_iso.png)
+![The modular hardware on an AR-15: sensor module under the handguard, battery pod on the top rail, trigger set and grip at the lower](media/renders/ar15/trueshot_ar15_iso.png)
 
 Three modules, each on a standard interface, so nothing on the rifle is modified:
 
 - **Trigger set** pins into the trigger-guard ears: an MG996R servo and printed cam press the trigger, the arming
   button sits on a right-side plate, and the custom **TrueShot grip** replaces the stock grip
-  ([layout](design/layout_trigger_set.md), [BOM](design/BOM_trigger_set.md)).
+  ([layout](design/ar15/layout_trigger_set.md), [BOM](design/ar15/BOM_trigger_set.md)).
 - **Sensor module** bolts to the 6 o'clock M-LOK slots: Pi 5 + AI HAT+, global-shutter camera behind a sealed
   window with a varifocal lens, BNO085 IMU, 5 V and 6 V regulators, main switch and EN3 connectors
-  ([layout](design/layout_sensor_module.md), [BOM](design/BOM_sensor_module.md)).
+  ([layout](design/ar15/layout_sensor_module.md), [BOM](design/ar15/BOM_sensor_module.md)).
 - **Battery pod** clamps to the top Picatinny rail: two Molicel P45B 21700 cells with a 2S protection board
-  ([layout](design/layout_battery_pod.md), [BOM](design/BOM_battery_pod.md)).
+  ([layout](design/ar15/layout_battery_pod.md), [BOM](design/ar15/BOM_battery_pod.md)).
 
 | | | |
 |---|---|---|
-| ![Sensor module](media/renders/sensor_module_iso.png) | ![Battery pod](media/renders/battery_pod_iso.png) | ![TrueShot grip](media/renders/grip_iso.png) |
+| ![Sensor module](media/renders/ar15/sensor_module_iso.png) | ![Battery pod](media/renders/ar15/battery_pod_iso.png) | ![TrueShot grip](media/renders/ar15/grip_iso.png) |
 | Sensor module | Battery pod | TrueShot grip |
 
 All CAD is native Chudware `.step+` (an editable feature tree), with neutral STEP and print-ready STL in
-`cad/export/`. Every module is authored in one shared **gun frame**: `+X` toward the muzzle, `+Y` gun-left,
+`cad/ar15/export/`. Every module is authored in one shared **gun frame**: `+X` toward the muzzle, `+Y` gun-left,
 `+Z` up, origin at the upper/lower deck and the magwell datum, bore axis at `Z = +15.977`
-([layout_rifle.md](design/layout_rifle.md) §1). The top assembly is `cad/trueshot_ar15.step+`; system layout,
-interference results and open items are in [design/layout.md](design/layout.md), costs and masses in
-[design/BOM.md](design/BOM.md), and the contract between modules in [design/interfaces.md](design/interfaces.md).
+([layout_rifle.md](design/ar15/layout_rifle.md) §1). The top assembly is `cad/ar15/trueshot_ar15.step+`; system layout,
+interference results and open items are in [design/ar15/layout.md](design/ar15/layout.md), costs and masses in
+[design/ar15/BOM.md](design/ar15/BOM.md), and the contract between modules in [design/ar15/interfaces.md](design/ar15/interfaces.md).
 
 ## Results (gen 1)
 
@@ -183,8 +183,9 @@ bang in the phone audio and the shot spacing inside each Pi boot, not the Pi clo
 All parts were PLA, printed on an Ender 3. The front module (8 parts, 231 g) hung from two worm-drive hose clamps
 seated in grooves; the trigger set (rev AH) put the MG996R beside the guard with a printed cam on the trigger's
 lower hook. Design revisions G through AH took three and a half weeks. The forend and guard were captured by a
-Gaussian-splat scan of the gun from phone video, scaled with ChArUco boards to 0.64 mm RMS. That CAD, the scan,
-the wiring harness drawings and the per-revision layout notes are at git tag `gen1-shotgun`.
+Gaussian-splat scan of the gun from phone video, scaled with ChArUco boards to 0.64 mm RMS. The CAD (top assembly
+`cad/shotgun/asm/trueshot_full.step+`), the scan, slicer profiles and exports are in [`cad/shotgun/`](cad/shotgun/);
+the layout, BOM, wiring harness drawings and calibration rig are in [`design/shotgun/`](design/shotgun/).
 
 ### Calibration
 
@@ -245,7 +246,7 @@ These are software layers. There is no hardware cut in the servo supply; opening
 makes the actuator safe. All bench work is done with the gun unloaded.
 
 Gen 2 adds a hardware cut: the main switch on the sensor module disconnects the battery from everything,
-servo supply included ([design/layout.md](design/layout.md) §4).
+servo supply included ([design/ar15/layout.md](design/ar15/layout.md) §4).
 
 ## Build log (gen 1)
 
@@ -277,20 +278,29 @@ servo supply included ([design/layout.md](design/layout.md) §4).
 ## Repository
 
 ```
-cad/
+cad/shotgun/            gen 1, as built (gun frame origin at the trigger face)
+  asm/                  trueshot_full.step+ (top level), trigger_set_AH, calrig / calrig_A / calrig_B_final
+  parts/                printed parts (front module, trigger set, calibration rig parts in calrig/, calrig_B/)
+  refs/                 reference models: shotgun scan-derived gun, actuators, electronics, fasteners, harness, scan/
+  archive/              superseded parts kept for reference
+  print/                Ender 3 slicer profiles and print settings
+  export/STEP/, STL/    neutral STEP and print-ready STL
+cad/ar15/               gen 2, current design
   trueshot_ar15.step+   top level: rifle + trigger set + sensor module + battery pod
   rifle/                AR-15 reference models (lower, upper, handguard, barrel, trigger, stock)
   library/              purchased-part reference models (not printed)
     electronics/          boards, camera, lens, connectors, switches, LEDs, cells
-    actuators/            MG996R servo + cut horn, NEMA 17 stepper
+    actuators/            MG996R servo + cut horn
     fasteners/            screws, nuts, pins, inserts, M-LOK T-nuts
   trigger_set/          trigger_set.step+ + its printed parts (actuator, grip, grip cap); ref/ = import keep-outs
   sensor_module/        sensor_module.step+ + its printed parts (incl. mlok_wire_clip)
   battery_pod/          battery_pod.step+ + its printed parts
-  calibration_rig/      CalRig B yaw table for IMU calibration (bench fixture, not on the gun)
   export/step/          neutral STEP of every printed part and assembly (two largest via Git LFS)
   export/stl/           print-ready STL of every printed part
-design/
+design/shotgun/         gen 1: layout.md (gun frame, mount, wiring; cited by software/), BOM.md, assembly_sequence.md,
+                        calibration_rig.md (CalRig yaw table for IMU calibration), harness/ + harness_report.md,
+                        lens_lock_nut.md
+design/ar15/            gen 2
   layout.md             system layout: top assembly, envelopes, wiring, verification
   layout_rifle.md       gun frame + rifle datums (single source for both)
   layout_<module>.md    per-module layout (trigger_set, sensor_module, battery_pod)
@@ -300,11 +310,10 @@ design/
   procurement.md        part selection, MPNs, prices, downloaded vendor files
   refs.md, refs_*.md    reference-model index and per-domain notes (compute, optics, power)
   assembly_sequence.md  trigger set + grip build steps
-  calibration_rig.md    CalRig requirements, design and test plan
 reference/              source material: original AR-15 lower (ar15_lower.sldprt/.step), vendor datasheets and CAD
                         in vendor/<part>/; vendor/_alternates/ = parts considered but not chosen
 software/               the `trueshot` Python package, tests, calibration data, field data, Pi provisioning (gen 1)
-media/                  photos/ (build and range), renders/ (current CAD, <assembly>_<view>.png), range/<date>/,
+media/                  photos/ (build and range), renders/shotgun/ and renders/ar15/ (CAD renders), range/<date>/,
                         video/, figures/, software/ (overlay and simulation samples)
 presentation/           the gen-1 project deck (TrueShot_presentation.pptx, clips embedded)
 ```
@@ -317,16 +326,16 @@ Units are millimetres.
   the repository opens from any folder. Keep each printed part beside the assembly that owns it; put anything
   shared in `library/` or `rifle/`.
 - **Naming:** lower_snake_case; side suffix `_L` / `_R` (gun-left / gun-right); library parts are named after the
-  real part (`mg996r`, `fhcs_m3x12`). No version suffixes: there is one current design, and history is in git.
+  real part (`mg996r`, `fhcs_m3x12`). These conventions are for `cad/ar15/`; `cad/shotgun/` is kept as built.
 - **Printed parts:** ASA (trigger-set actuator parts: PLA+, gaskets and pads: TPU). 0.4 mm nozzle, heat-set inserts
   for all threads.
 - **Hardware:** metric ISO (ISO 10642 countersunk, ISO 4762 socket head, ISO 7380 button head); the grip screw is
   the standard AR-15 1/4-28.
 - **Colours:** rifle reference models dark anodized grey/black; printed housings dark grey `#2E3033`; orange
   `(0.93, 0.42, 0.10)` marks touch points; purchased electronics keep their vendor colours.
-- **References first:** every purchased component gets a dimensionally checked model in `cad/library/` before
+- **References first:** every purchased component gets a dimensionally checked model in `cad/ar15/library/` before
   any part is designed around it.
-- **Fit check:** run interference on `cad/trueshot_ar15.step+` and on the changed module assembly after any
+- **Fit check:** run interference on `cad/ar15/trueshot_ar15.step+` and on the changed module assembly after any
   change. Screws and T-nuts are modelled at nominal thread diameter, so screw-in-hole and nut-on-screw overlaps
   are expected; overlaps between solid parts are not.
 

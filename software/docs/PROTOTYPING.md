@@ -1,7 +1,7 @@
 # Prototyping: Pi ↔ laptop, wiring, and the parts the software needs
 
 How to work on the thing before it is a finished gun-mounted box: getting a shell and the debug stream off the
-Pi 3B, what is wired where, and which electrical parts the software assumes exist but `design/BOM.md` does not
+Pi 3B, what is wired where, and which electrical parts the software assumes exist but `design/shotgun/BOM.md` does not
 list yet.
 
 ## 1. Connecting the Pi 3 Model B to a laptop
@@ -164,7 +164,7 @@ the board — fine for I2C, unusable as general inputs.
 
 ### 3.1 Pi 3 B header pinout (from the design docs and config; not checked against the physical board)
 
-What is **planned/wired** on the gun, from `design/BOM.md` / `design/layout.md` (wire table) plus the ready light.
+What is **planned/wired** on the gun, from `design/shotgun/BOM.md` / `design/shotgun/layout.md` (wire table) plus the ready light.
 **Finding pin 1.** The header runs along one long edge of the board; the USB/Ethernet ports are on a short edge.
 Pin 1 is at the end of the header **farthest from the USB/Ethernet ports** (the end next to the DISPLAY ribbon
 connector and the mounting hole), on the row **toward the middle of the board**; its solder pad on the underside is
@@ -252,7 +252,7 @@ fallback needs 12 V; the installed servo uses a separate 7.0 V XL4015, never the
 
 ## 4. Electrical hardware and calibration fixtures
 
-`design/BOM.md` covers the printed parts, fasteners, power supplies and trigger sets. The table below gives
+`design/shotgun/BOM.md` covers the printed parts, fasteners, power supplies and trigger sets. The table below gives
 electrical details and calibration fixtures; the PQ12 driver is needed only for the fallback:
 
 | Item | Why | Notes |

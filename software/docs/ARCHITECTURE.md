@@ -20,7 +20,7 @@ Compatibility rules (both environments are tested):
 - Every timestamp is an `int` in nanoseconds on `time.monotonic_ns()`'s clock (or the simulated clock that
   stands in for it, see Clock). Durations in config are ms or s as their key suffix says; internal math SI.
 
-## Hardware facts the code depends on (sources: design/layout.md, design/BOM.md, innomaker manual V1.4)
+## Hardware facts the code depends on (sources: design/shotgun/layout.md, design/shotgun/BOM.md, innomaker manual V1.4)
 - Camera: innomaker CAM-MIPIOV9281 V2 — OmniVision OV9281 **MONOCHROME** global shutter, 1280x800, 3 um
   pixels, 1/4", 2-lane CSI, RAW8/RAW10, modes 1280x800 / 1280x720 / 640x400 (binned), up to ~144 fps at
   1280x800 and 210-309 fps at 640x400 (Pi 3B achieved rate unverified). Kernel overlay `dtoverlay=ov9281`,

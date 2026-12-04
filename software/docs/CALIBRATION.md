@@ -261,7 +261,7 @@ Follow the prompts (muzzle up / roll left / swing left). The CAD axis map from l
 
 **Pass criteria.** The fitted matrix is a signed permutation (entries ≈ 0 or ±1) and **equals** the configured
 map. If it does, you do not need `--write` at all. If it differs by a sign or a swapped axis, the board is mounted
-differently than the CAD says — fix the mount or `--write` the fit, then note it in `design/layout.md`. Never
+differently than the CAD says — fix the mount or `--write` the fit, then note it in `design/shotgun/layout.md`. Never
 `--write` a matrix with intermediate values (0.3, 0.7 …): that is a bad fit, not a rotated board.
 
 ### 4c. Camera–IMU time offset

@@ -1,6 +1,6 @@
 # TrueShot default configuration. Every key is required here; override files (--config) and --set key=value
 # only change values. Units are in the key suffix. Gun frame (mm): +X muzzle, +Y gun-left, +Z up, origin at
-# the trigger face (design/layout.md). [INFERENCE] = estimate to be replaced by a measurement/calibration.
+# the trigger face (design/shotgun/layout.md). [INFERENCE] = estimate to be replaced by a measurement/calibration.
 
 [camera]
 source = "picam"              # picam | cv:<index> | video:<path> | replay:<session_dir> | synthetic[:<scenario>]
@@ -54,7 +54,7 @@ focal_length_mm = 2.8
 pixel_pitch_um = 3.0          # at full resolution
 sensor_width_px = 1280
 
-[mount]                       # gun frame, mm (design/layout.md)
+[mount]                       # gun frame, mm (design/shotgun/layout.md)
 cam_pos_mm = [540.0, 0.0, 8.0]       # layout.md "As-built camera": optical axis +X through Y0 Z8; entrance pupil ~X 540 [INFERENCE]
 cam_rpy_deg = [0.0, 0.0, 0.0]        # mount error about gun X,Y,Z; calib/boresight.json overrides
 lens_tip_x_mm = 546.2

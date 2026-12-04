@@ -10,9 +10,9 @@ exercised against synthetic scenes, a webcam or a recorded session. The binding 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); it wins over this file.
 
 > **Hardware generation.** This package, its config and its calibration data are for the gen-1 hardware (shotgun,
-> Raspberry Pi 3B, OV9281 camera, MPU-6050). The current CAD in [`../cad/`](../cad/) is the modular gen-2 hardware
-> (AR-15, Pi 5 + AI HAT+, GS camera, BNO085), which the software has not been ported to yet. Gen-1 mechanical
-> sources are at git tag `gen1-shotgun`.
+> Raspberry Pi 3B, OV9281 camera, MPU-6050), whose CAD is in [`../cad/shotgun/`](../cad/shotgun/) and docs in
+> [`../design/shotgun/`](../design/shotgun/). The modular gen-2 hardware (AR-15, Pi 5 + AI HAT+, GS camera, BNO085)
+> is in [`../cad/ar15/`](../cad/ar15/) and [`../design/ar15/`](../design/ar15/); the software has not been ported to it yet.
 
 The build uses the TowerPro MG996R servo (`actuator.type = "servo"`). Its estimated command-to-break time is
 ~0.1 s versus ~0.7–1.1 s for the supported PQ12 fallback (`actuator.type = "pq12"`): at 20 m/s the clay travels
@@ -206,7 +206,7 @@ Reference results (2026-11-17, trigger delay 164 ms): `sim` 17 of 54 clays, `res
 - [docs/HITL.md](docs/HITL.md) — monitor-and-camera bench setup, end-to-end measurements, interpretation and IMU verification proposals.
 - [docs/PROTOTYPING.md](docs/PROTOTYPING.md) — Pi ↔ laptop (Ethernet / serial / HDMI), GPIO wiring table, hardware the software needs that is not yet on the BOM.
 - [docs/VISION_HANDOFF.md](docs/VISION_HANDOFF.md) — boundary for the vision developer: what the hardware side guarantees, plug-in points, measured open problems.
-- Mechanical side: the config and these docs were written against the gen-1 shotgun hardware. Every `design/layout.md`, `design/BOM.md` or `design/assembly_sequence.md` cited under `software/` means that file at git tag `gen1-shotgun` (`git show gen1-shotgun:design/layout.md`). The current modular hardware is documented in [`../design/`](../design/).
+- Mechanical side: [../design/shotgun/layout.md](../design/shotgun/layout.md) (gun frame, mount, wiring), [../design/shotgun/BOM.md](../design/shotgun/BOM.md), [../design/shotgun/assembly_sequence.md](../design/shotgun/assembly_sequence.md); the config and these docs were written against this gen-1 shotgun hardware.
 
 Per-rig settings (pins, servo pulses, anything in `config/default.toml`) go in `config/local.toml`, applied after the
 defaults and before `--config` files; the `save` command inside `trueshot jog servo` writes it for you.

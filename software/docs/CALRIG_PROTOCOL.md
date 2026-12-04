@@ -2,7 +2,7 @@
 
 Single source of truth for the interfaces between the Arduino firmware (`software/firmware/calrig_uno/`),
 the host driver/recorder (`software/trueshot/calrig/`) and the analysis (`software/trueshot/calrig/analysis.py`).
-Mechanical numbers come from `design/calibration_rig.md` section 7; change that first.
+Mechanical numbers come from `design/shotgun/calibration_rig.md` section 7; change that first.
 
 ## 1. Hardware
 

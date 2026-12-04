@@ -5,10 +5,11 @@
 *.step -diff
 *.gcode -diff
 *.MOV filter=lfs diff=lfs merge=lfs -text
+cad/shotgun/refs/scan/2026-11-09_iphone/*.ply filter=lfs diff=lfs merge=lfs -text
 software/scripts/* text eol=lf
 software/pi/systemd/* text eol=lf
 software/field_data/**/frames.bin filter=lfs diff=lfs merge=lfs -text
 software/field_data/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
 # assembly exports over GitHub's 100 MB file limit
-cad/export/step/trueshot_ar15.step filter=lfs diff=lfs merge=lfs -text
-cad/export/step/sensor_module.step filter=lfs diff=lfs merge=lfs -text
+cad/ar15/export/step/trueshot_ar15.step filter=lfs diff=lfs merge=lfs -text
+cad/ar15/export/step/sensor_module.step filter=lfs diff=lfs merge=lfs -text

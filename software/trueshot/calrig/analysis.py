@@ -1073,7 +1073,7 @@ def _compare_R(R: np.ndarray, snap: np.ndarray, R_config: Any, results: list[dic
         "config_diff_deg": _rot_angle_deg(R @ cfg.T) if cfg is not None else None,
         "snapped_matches_config": bool(np.allclose(snap, cfg, atol=1e-6)) if cfg is not None else None,
         "layout_identity_diff_deg": _rot_angle_deg(R @ ident.T),
-        "layout_note": "design/layout.md as-built IMU note: board axes = gun axes, i.e. identity board-to-gun; "
+        "layout_note": "design/shotgun/layout.md as-built IMU note: board axes = gun axes, i.e. identity board-to-gun; "
                        "chip orientation on the board is unconfirmed, so identity is a prior, not a reference",
     }
     in_use = next((np.asarray(r["meta"]["R_gun_imu_in_use"], dtype=np.float64) for r in results
